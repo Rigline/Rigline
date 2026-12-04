@@ -12,9 +12,9 @@ Three pieces:
   scripted fake host standing in for the real extension. `window.__harness = { sent, push }` lets
   a test read every outbound message and push an inbound one.
 - `src/server.ts`: `startHarness()`, a `node:http` server on an ephemeral port serving the fixture
-  page, the bundle's own CSS untouched, the bundle wrapped in the two lines the injector adds
-  (`import"./rigline/pre.js"...` / `...import("./rigline/post.js")...`), and the payload directory
-  under `/rigline/`.
+  page, the bundle wrapped in the two lines the injector adds (`import"./rigline/pre.js"...` /
+  `...import("./rigline/post.js")...`), the snapshot's other webview files untouched, and the
+  payload directory under `/rigline/`.
 - `src/payload.ts`: `preparePayload()`, which writes pre.js and post.js from the host build,
   `generated.js` harvested fresh from one corpus version, and a `registry.js` baking whichever
   fixture plugins one test wants active — plain JS strings, no build step.
@@ -25,7 +25,7 @@ Three pieces:
 pnpm vitest run packages/harness
 ```
 
-Skips with a reason, rather than failing, when the corpus snapshot (`2.1.270` by default) or a
+Skips with a reason, rather than failing, when the corpus snapshot of `HARNESS_VERSION` or a
 launchable Chromium is absent — a fresh clone with neither still passes. Chromium is a project
 devDependency; after `pnpm install`, run once:
 

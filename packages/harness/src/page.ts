@@ -24,7 +24,14 @@ export interface FixturePageOptions {
   readonly appTimeFormat?: string;
   /** The models Claude Code offers and what the panel launches on. Absent, it offers none. */
   readonly appModels?: AppModels;
+  readonly look: Look;
 }
+
+/**
+ * The window's look, which the extension chooses per window: the new one swaps the stylesheet and
+ * marks the body, and the webview gates much of its own behaviour on that mark.
+ */
+export type Look = "old" | "new";
 
 /**
  * What the fake host says about models, where the real one says it: the list in its config reply,
@@ -70,6 +77,14 @@ export const REPLY_TABLE: Readonly<Record<string, Readonly<Record<string, unknow
   get_applied_settings: { type: "get_applied_settings_response" },
   apply_settings: { type: "apply_settings_response" },
   set_thinking_level: { type: "set_thinking_level_response" },
+  // The new look asks for the theme's token colours, and throws on a reply without them. This is
+  // what the real host answers for a window with no theme id, which the harness page has none of.
+  get_code_colors: {
+    type: "get_code_colors_response",
+    colors: {},
+    boldKeywords: false,
+    thumbColors: {},
+  },
   // What the host asks for the context meter (D121): 15% of the way to auto-compact.
   get_context_usage: {
     type: "get_context_usage_response",
@@ -225,7 +240,7 @@ const fakeHost = (options: FixturePageOptions): string => `
 
 /** The fixture HTML for one surface, nonce'd to match the CSP's `script-src`. */
 export function fixturePage(options: FixturePageOptions): string {
-  const { surface, nonce } = options;
+  const { surface, nonce, look } = options;
   const isSidebar = surface === "sidebar";
   const isSessionListOnly = surface === "sessionList";
   const isFullEditor = surface === "editor";
@@ -236,9 +251,9 @@ export function fixturePage(options: FixturePageOptions): string {
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; script-src 'nonce-${nonce}'; worker-src 'self' blob:;">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link href="index.css" rel="stylesheet">
+  <link href="${look === "new" ? "newLook.css" : "index.css"}" rel="stylesheet">
 </head>
-<body>
+<body${look === "new" ? ' data-look="new"' : ""}>
   <!-- #claude-error:empty sizing matches the extension's own template comment: Playwright's
        waitFor({state:'visible'}) needs both dimensions > 0. -->
   <pre id="claude-error"></pre>

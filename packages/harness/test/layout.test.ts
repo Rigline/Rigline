@@ -20,10 +20,14 @@ import {
   harnessSkipReason,
   RIGLINE_OFF,
   register,
+  runLook,
+  tipOf,
   HARNESS_VERSION as VERSION,
 } from "../src/suite.ts";
 
 const SPACER = { anchor: "footerSpacer", at: "before" } as const;
+/** At stage 2 the old look moves the model pill into a row of its own, and the new look squeezes. */
+const OLD_LOOK = runLook() === "old";
 const TOKEN = "ABCDEFGHIJKLMNOPQRSTUV";
 const COMPANION: SaveRecord = { token: TOKEN, scheme: "vscode" };
 
@@ -264,7 +268,7 @@ describe.skipIf(skip !== null)(`the Layout submenu${skip ? ` (${skip})` : ""}`, 
       expect(await page.locator('a[href^="vscode:"]').count()).toBe(0);
       const save = page.getByRole("menuitem", { name: /^Save/ });
       expect(await save.isDisabled()).toBe(true);
-      expect(await save.getAttribute("title")).toMatch(/no token for this machine/);
+      expect(await tipOf(save)).toMatch(/no token for this machine/);
     } finally {
       await booted.close();
     }
@@ -646,10 +650,11 @@ describe.skipIf(skip !== null)(`rows${skip ? ` (${skip})` : ""}`, () => {
       await page.waitForSelector('[data-rigline-zone="rigRow"] .deck-three');
       expect(await rows(page)).toEqual({ zones: ["rigRow", "rigRow 2", "rigRow 3"], last: true });
 
-      // React appends the model pill's row after whatever is last; all three rows go back below it.
+      // The old look's React appends the model pill's row after whatever is last; all three rows go
+      // back below it.
       await page.addStyleTag({ content: ".inputFooter_gGYT1w .modelPill_gGYT1w{min-width:240px}" });
       await page.setViewportSize({ width: 400, height: 800 });
-      await page.waitForSelector(".modelPillRow_gGYT1w");
+      await page.waitForSelector('.inputFooter_gGYT1w[data-fit-stage="2"]');
       await expect
         .poll(() => rows(page))
         .toEqual({ zones: ["rigRow", "rigRow 2", "rigRow 3"], last: true });
@@ -660,7 +665,7 @@ describe.skipIf(skip !== null)(`rows${skip ? ` (${skip})` : ""}`, () => {
               .querySelector('[data-rigline-zone="rigRow"]')
               ?.previousElementSibling?.classList.contains("modelPillRow_gGYT1w") ?? false,
         ),
-      ).toBe(true);
+      ).toBe(OLD_LOOK);
       await page.waitForTimeout(500);
       expect(await rows(page)).toEqual({ zones: ["rigRow", "rigRow 2", "rigRow 3"], last: true });
       const d = await booted.diagnostics();
@@ -1088,7 +1093,7 @@ describe.skipIf(skip !== null)(`presets in the panel${skip ? ` (${skip})` : ""}`
       await page.getByRole("button", { name: /^mine/ }).click();
       const save = bar.getByRole("button", { name: "Save" });
       expect(await save.isDisabled()).toBe(true);
-      expect(await save.getAttribute("title")).toMatch(/no token for this machine/);
+      expect(await tipOf(save)).toMatch(/no token for this machine/);
     } finally {
       await booted.close();
     }

@@ -182,7 +182,8 @@ Four pieces:
 - **The fixture page** (`page.ts`) reproduces the extension's own `getHtmlForWebview` template: the
   three `window.IS_*` globals, `#root`, a CSP close to the real one, and an inline script defining
   `acquireVsCodeApi` before the module script runs. It hard-codes no identifier from any bundle,
-  only the boot contract every version relies on, so one page serves every corpus version.
+  only the boot contract every version relies on, so one page serves every corpus version. It
+  renders either of the two looks the extension gives a window (below).
 - **The fake host** is a reply table keyed by the outbound request's inner type — a plain table, not
   a stateful mock, because the real host's behaviour is not what is under test. It is seeded with
   the boot floor every surface needs; `get_claude_state`'s `config.openNewInTab` is set true because
@@ -208,6 +209,23 @@ Four pieces:
 - **`register(version)`** launches one browser per file and gives each test its own payload, server
   and page. Per-test on purpose: a plugin deliberately made to fail writes an expected
   `console.error`, and a shared page would leak it into an unrelated test's assertions.
+
+**The tier runs twice, once in each look.** The extension chooses a look per window, and for the
+new one `getHtmlForWebview` links `newLook.css` in place of `index.css` and puts `data-look="new"` on
+the body. The webview gates much of its own behaviour on that mark: the footer's squeeze, the V2
+menus, its own tooltips. `vitest.config.ts` has a `harness-old` and a `harness-new` project, which
+differ only in `RIGLINE_HARNESS_LOOK`. `runLook()` reads it, `boot({ look })` overrides it for one
+test, and `pnpm vitest --project harness-new` runs one look. Where a test meets a difference, it
+asserts both halves rather than skipping one:
+
+- At fit stage 2 the old look moves the model pill into `modelPillRow`. The new look keeps the pill
+  in the footer and squeezes it, setting `data-squeeze` and `data-lowered`. Wait for
+  `data-fit-stage="2"`, never for the pill row, and count a settled footer with `footerChanges()`,
+  which watches all three attributes.
+- While an element is hovered or focused, the new look's tooltip moves its `title` into `data-tip`.
+  Read a tip with `tipOf()`.
+- The new look asks the host for the theme's token colours (`get_code_colors`) and throws on a reply
+  without them, so the fake host gives the real host's answer for a window with no theme.
 
 Two details that were each a debugging session before they were code:
 
@@ -269,7 +287,7 @@ remembering it.
 the model pill is nearly empty and the fit ladder never leaves stage 0. A test about fit stages widens the pill with a
 stylesheet — `.inputFooter_gGYT1w .modelPill_gGYT1w{min-width:240px}`, which the ladder measures as
 a long model name — and then narrows the viewport. A stylesheet is not a mutation inside the footer,
-so it does not reset the ladder itself.
+so it does not reset the ladder itself. At 400px wide that reaches stage 2 in both looks.
 
 **From 2.1.300 the app holds every transcript row hidden for twenty seconds.** A row whose standing
 is *held* renders with an inline `visibility: hidden` until the app's own hook engine answers for it
@@ -300,7 +318,8 @@ brings a new composer footer, so an observer on the old one sees nothing of what
 
 **An exploratory read lives in `.local/reads/`**, which is gitignored: a measurement taken to inform
 a plan rather than a property to keep. It gets a `vitest.config.ts` of its own that spreads the
-root's and sets `root` to the repository and `include` to itself, and runs with
+root's, sets `root` to the repository and `include` to itself, and clears `projects`, which would
+otherwise take over from that `include`. It runs with
 `--reporter=verbose`, since the default reporter hides a passing test's output. What it finds goes
 into the plan; the file does not ship.
 

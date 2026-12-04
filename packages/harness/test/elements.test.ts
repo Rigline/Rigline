@@ -6,13 +6,17 @@ import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import type { FixturePlugin } from "../src/payload.ts";
 import {
+  footerChanges,
   harnessSkipReason,
   RIGLINE_OFF,
   register,
+  runLook,
   HARNESS_VERSION as VERSION,
 } from "../src/suite.ts";
 
 const SPACER = { anchor: "footerSpacer", at: "before" } as const;
+/** At stage 2 the old look moves the model pill into a row of its own, and the new look squeezes. */
+const OLD_LOOK = runLook() === "old";
 
 interface CheckLine {
   readonly name: string;
@@ -173,7 +177,7 @@ export default { setup(ctx) { ctx.element("badge", () => jsx(Badge, {})); } };`,
       }
     }, 20000);
 
-    it("keeps rigRow last in the composer box, after the model pill's row, and gone with its last element", async () => {
+    it("keeps rigRow last in the composer box through fit stage 2, and gone with its last element", async () => {
       const rowed: FixturePlugin = {
         name: "rowed",
         manifest: {
@@ -209,35 +213,20 @@ export default { setup(ctx) {
         expect(await box()).toMatchObject({ last: true, afterModelRow: false, hit: true });
 
         // A long model name, as far as the fit ladder can tell, pushes the footer into stage 2, where
-        // React appends the model pill's own row after whatever is last in the box.
+        // the old look's React appends the model pill's own row after whatever is last in the box.
         await page.addStyleTag({
           content: ".inputFooter_gGYT1w .modelPill_gGYT1w{min-width:240px}",
         });
         await page.setViewportSize({ width: 400, height: 800 });
-        await page.waitForSelector(".modelPillRow_gGYT1w");
+        await page.waitForSelector('.inputFooter_gGYT1w[data-fit-stage="2"]');
         await page.waitForFunction(() => {
           const zone = document.querySelector('[data-rigline-zone="rigRow"]');
           return zone?.parentElement?.lastElementChild === zone;
         });
-        expect(await box()).toEqual({ last: true, afterModelRow: true, hit: true, stage: "2" });
+        expect(await box()).toEqual({ last: true, afterModelRow: OLD_LOOK, hit: true, stage: "2" });
 
-        // Settled, not merely passing through: the stage holds while nothing changes.
-        const changes = await page.evaluate(
-          () =>
-            new Promise<number>((resolve) => {
-              let count = 0;
-              const footer = document.querySelector(".inputFooter_gGYT1w") as Element;
-              const observer = new MutationObserver((records) => {
-                count += records.length;
-              });
-              observer.observe(footer, { attributes: true, attributeFilter: ["data-fit-stage"] });
-              setTimeout(() => {
-                observer.disconnect();
-                resolve(count);
-              }, 500);
-            }),
-        );
-        expect(changes).toBe(0);
+        // Settled, not merely passing through: the fit holds while nothing changes.
+        expect(await footerChanges(page)).toBe(0);
 
         await page.evaluate(() => (window as unknown as { __unbind: () => void }).__unbind());
         await page.waitForSelector('[data-rigline-zone="rigRow"]', { state: "detached" });
@@ -250,7 +239,7 @@ export default { setup(ctx) {
       }
     }, 30000);
 
-    it("keeps the placement check quiet while the host puts nodes back across fit stages", async () => {
+    it("keeps the placement check quiet across fit stages, and settles with a badge before the spacer", async () => {
       const rowed: FixturePlugin = {
         name: "rowed",
         manifest: {
@@ -278,10 +267,14 @@ export default { setup(ctx) {
         await page.evaluate(() => {
           const w = window as unknown as {
             __lines: string[];
+            __squeezed: boolean;
             __rigline: { checks: { run(): { results: CheckLine[] }[] } };
           };
           w.__lines = [];
+          w.__squeezed = false;
           const poll = (): void => {
+            const footer = document.querySelector<HTMLElement>(".inputFooter_gGYT1w");
+            w.__squeezed ||= (footer?.dataset.squeeze ?? "") !== "";
             for (const group of w.__rigline.checks.run()) {
               for (const r of group.results) {
                 if (r.name === "mount: nodes are where the host put them") {
@@ -299,11 +292,31 @@ export default { setup(ctx) {
             await page.waitForTimeout(30);
           }
         }
-        const lines = await page.evaluate(
-          () => (window as unknown as { __lines: string[] }).__lines,
-        );
-        expect(lines.some((l) => l.includes("being put back"))).toBe(true);
+        const { lines, squeezed } = await page.evaluate(() => {
+          const w = window as unknown as { __lines: string[]; __squeezed: boolean };
+          return { lines: w.__lines, squeezed: w.__squeezed };
+        });
+        // The trigger, seen: the old look moves the pill between containers and the host puts the
+        // footer's nodes back after it; the new look keeps the pill where it is and squeezes.
+        if (OLD_LOOK) expect(lines.some((l) => l.includes("being put back"))).toBe(true);
+        else expect(squeezed).toBe(true);
         expect(lines.filter((l) => l.startsWith("fail"))).toEqual([]);
+
+        // Then held at stage 2: the fit stops moving, with the badge still before the spacer (D54).
+        await page.setViewportSize({ width: 400, height: 800 });
+        await page.waitForSelector('.inputFooter_gGYT1w[data-fit-stage="2"]');
+        expect(await footerChanges(page)).toBe(0);
+        const beforeSpacer = await page.evaluate(() => {
+          const footer = document.querySelector(".inputFooter_gGYT1w");
+          const spacer = footer?.querySelector(":scope > .spacer_gGYT1w");
+          const badge = [...(footer?.children ?? [])].find((c) => c.textContent === "badge");
+          return (
+            badge !== undefined &&
+            spacer != null &&
+            (badge.compareDocumentPosition(spacer) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+          );
+        });
+        expect(beforeSpacer).toBe(true);
       } finally {
         await booted.close();
       }

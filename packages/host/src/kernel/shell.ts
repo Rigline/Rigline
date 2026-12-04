@@ -420,6 +420,7 @@ export function createShellService(options: ShellServiceOptions): ShellService {
       targetKey = `zone:${placement}`;
       unplace = () => leave(placement);
     } else {
+      // No role on it: the new look's footer lowers a child that is a link or a status (D54).
       const slot = document.createElement("span");
       slot.className = "rigline-slot";
       slot.setAttribute("data-rigline-slot", name);

@@ -27,12 +27,13 @@ import {
   type BrowserContext,
   type ConsoleMessage,
   chromium,
+  type Locator,
   type Page,
 } from "playwright";
 import { afterAll, beforeAll, onTestFailed } from "vitest";
 import { CORPUS_VERSIONS, missing, versionDir } from "../../core/test/corpus.ts";
 import { type FixturePlugin, preparePayload, type RemovedIdentifiers } from "./payload.ts";
-import type { AppModels } from "./page.ts";
+import type { AppModels, Look } from "./page.ts";
 import { type Harness, startHarness } from "./server.ts";
 
 export type { FixturePlugin, RemovedIdentifiers } from "./payload.ts";
@@ -175,6 +176,50 @@ export interface BootOptions {
    * session as it does live. Absent, it offers none.
    */
   readonly appModels?: AppModels;
+  /** The window's look. Absent, the run's: `RIGLINE_HARNESS_LOOK`, or the old look. */
+  readonly look?: Look;
+}
+
+/** The run's look, which is how a vitest project runs the whole tier in one look or the other. */
+export function runLook(): Look {
+  const value = process.env.RIGLINE_HARNESS_LOOK ?? "old";
+  if (value !== "old" && value !== "new") {
+    throw new Error(`RIGLINE_HARNESS_LOOK is "${value}", where "old" or "new" was expected`);
+  }
+  return value;
+}
+
+/** An element's tooltip, wherever the look keeps it: the new look's own tip holds it in `data-tip`. */
+export async function tipOf(element: Locator): Promise<string | null> {
+  return element.evaluate(
+    (e) => (e as HTMLElement).title || (e as HTMLElement).dataset.tip || null,
+  );
+}
+
+/**
+ * How many times the composer footer's fit changes over `ms`: its stage, and in the new look its
+ * squeeze and what it has lowered. Zero is a footer that has settled rather than one passing through.
+ */
+export function footerChanges(page: Page, ms = 500): Promise<number> {
+  return page.evaluate(
+    (ms) =>
+      new Promise<number>((resolve) => {
+        let count = 0;
+        const footer = document.querySelector(".inputFooter_gGYT1w") as Element;
+        const observer = new MutationObserver((records) => {
+          count += records.length;
+        });
+        observer.observe(footer, {
+          attributes: true,
+          attributeFilter: ["data-fit-stage", "data-squeeze", "data-lowered"],
+        });
+        setTimeout(() => {
+          observer.disconnect();
+          resolve(count);
+        }, ms);
+      }),
+    ms,
+  );
 }
 
 interface HarnessWindow {
@@ -256,7 +301,12 @@ async function openPanel(
     const { url } = msg.location();
     consoleErrors.push(url === "" ? msg.text() : `${msg.text()} (${url})`);
   });
-  page.on("pageerror", (err) => consoleErrors.push(`pageerror: ${err.message}`));
+  page.on("pageerror", (err) => {
+    const frame = err.stack?.split("\n").find((line) => line.trim().startsWith("at "));
+    consoleErrors.push(
+      `pageerror: ${err.message}${frame === undefined ? "" : ` (${frame.trim()})`}`,
+    );
+  });
 
   const panel: Panel = {
     page,
@@ -333,6 +383,7 @@ export function register(version: string): (options?: BootOptions) => Promise<Bo
       appTimestamps: options.appTimestamps,
       appTimeFormat: options.appTimeFormat,
       appModels: options.appModels,
+      look: options.look ?? runLook(),
     });
     const context = await browser.newContext();
 
