@@ -26,6 +26,7 @@ import {
 } from "../src/suite.ts";
 
 const SPACER = { anchor: "footerSpacer", at: "before" } as const;
+const AFTER_SPACER = { anchor: "footerSpacer", at: "after" } as const;
 /** At stage 2 the old look moves the model pill into a row of its own, and the new look squeezes. */
 const OLD_LOOK = runLook() === "old";
 const TOKEN = "ABCDEFGHIJKLMNOPQRSTUV";
@@ -527,6 +528,49 @@ describe.skipIf(skip !== null)(`editing in place${skip ? ` (${skip})` : ""}`, ()
       expect(await page.evaluate(() => (window as unknown as { __stages: number }).__stages)).toBe(
         0,
       );
+    } finally {
+      await booted.close();
+    }
+  }, 30000);
+
+  it("drops after the footer spacer, ahead of the RIG pill, and marks it there", async () => {
+    const tail: FixturePlugin = {
+      name: "tail",
+      manifest: {
+        elements: {
+          end: { title: "End", placements: ["rigRow", AFTER_SPACER], default: "rigRow" },
+        },
+      },
+      source: `import { jsx } from "react/jsx-runtime";
+export default { setup(ctx) { ctx.element("end", () => jsx("span", { children: "end" })); } };`,
+    };
+    const booted = await boot({ plugins: [tail], save: COMPANION, layout: RIGLINE_OFF });
+    const { page } = booted;
+    try {
+      await enterEditing(page);
+      const pill = await box(page, ".rigline-pill");
+      // The spacer has no height, which Playwright reads as not visible.
+      const spacerRight = await page.evaluate(
+        () => document.querySelector(".spacer_gGYT1w")?.getBoundingClientRect().right ?? 0,
+      );
+      await pickUp(page, '[data-rigline-item="tail/end"]', {
+        x: spacerRight + 4,
+        y: pill.y + pill.height / 2,
+      });
+      const marker = await box(page, ".rigline-edit-marker");
+      expect(marker.x).toBeLessThanOrEqual(pill.x);
+      expect(marker.height).toBeGreaterThan(pill.height / 2);
+      await page.mouse.up();
+      await page.waitForSelector('.inputFooter_gGYT1w [data-rigline-slot="tail/end"]');
+      expect(
+        await page.evaluate(() => {
+          const slot = document.querySelector('[data-rigline-slot="tail/end"]');
+          return [
+            slot?.previousElementSibling?.classList.contains("spacer_gGYT1w"),
+            slot?.nextElementSibling?.querySelector(".rigline-pill") !== null,
+          ];
+        }),
+      ).toEqual([true, true]);
     } finally {
       await booted.close();
     }

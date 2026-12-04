@@ -37,7 +37,7 @@ in the menu, which is where you go when you actually want to copy it.
 ## What it depends on
 
 - **`footerSpacer`**, as the short id's place: immediately before it, which puts the pill at the end
-  of the footer's left cluster rather than out beside the send button. A placement is not a
+  of the footer's left cluster rather than out with the controls on the right. A placement is not a
   requirement: if a future extension version retires the anchor, the short id renders nowhere, the
   install and the diagnostics panel say so, and the menu goes on working.
 

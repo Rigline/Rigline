@@ -431,22 +431,15 @@ function slotTarget(
 ): Target | null {
   const anchor = document.querySelector(place.selector);
   if (anchor === null) return null;
-  const step = (e: Element): Element | null =>
-    place.at === "before" ? e.previousElementSibling : e.nextElementSibling;
-  let edge = anchor;
-  // Rigline's own mounts at the anchor, the RIG pill, sit between it and every element.
-  if (place.at !== "inside") {
-    for (let s = step(edge); s?.getAttribute("data-rigline-mount") === "rigline"; s = step(s)) {
-      edge = s;
-    }
-  }
-  const e = rectOf(edge);
+  const e = rectOf(anchor);
+  // As tall as the row it is in, since an anchor can be flat, as the footer's spacer is.
+  const { top, height } = place.at === "inside" ? e : rectOf(anchor.parentElement ?? anchor);
   const band =
     place.at === "inside"
       ? e
       : place.at === "before"
-        ? { left: e.left - BAND, top: e.top, width: BAND, height: e.height }
-        : { left: e.left + e.width, top: e.top, width: BAND, height: e.height };
+        ? { left: e.left - BAND, top, width: BAND, height }
+        : { left: e.left + e.width, top, width: BAND, height };
   const x =
     place.at === "before" ? e.left - 2 : place.at === "after" ? e.left + e.width : e.left + 4;
   return {
@@ -454,7 +447,7 @@ function slotTarget(
     rect: union(band, ...boxes),
     boxes,
     indices,
-    empty: { left: x, top: e.top, width: 2, height: e.height },
+    empty: { left: x, top: top + 4, width: 2, height: height - 8 },
   };
 }
 

@@ -12,6 +12,11 @@ it needs, its entry says so.
 
 ## Unreleased
 
+### Changed
+
+- The RIG pill has moved to the right of the composer footer, with Claude Code's own controls, just
+  left of the permission-mode picker. Elements placed in the footer stay where they were.
+
 ### Fixed
 
 - With `model.requireChoice` on, *Diagnostics* in the session list no longer fails *mount: watches

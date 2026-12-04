@@ -66,7 +66,7 @@ each named `plugin/element`. A place is one of:
 - `rigRow right`, `rigRow 2 right` and on, the right side of each row, for something you want at
   its right edge with the space between empty. A row's own name is its left side.
 - `before`, `after` or `inside` one of the app's controls, by its anchor name: `before footerSpacer`
-  is the composer footer, beside Rigline's own pill.
+  is the composer footer, at the end of its left side.
 - `off`, for an element you do not want to see.
 
 The panel names these as it shows them: *Rigline row 2, right* is `rigRow 2 right`, and *Footer* is

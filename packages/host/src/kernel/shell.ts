@@ -57,7 +57,7 @@ import type { SettingsEditor } from "./settings.ts";
 /** Whose mount the pill and the zones are, in `data-rigline-mount` and in the mount diagnostics. */
 const OWNER = RIGLINE;
 
-/** After every plugin's mount at the same anchor, so the pill sits nearest the spacer. */
+/** After every plugin's mount at the same anchor, so the pill sits nearest the mode picker. */
 const PILL_ORDER = Number.MAX_SAFE_INTEGER;
 
 /** How often every check runs, for the pill's count and for Diagnostics alike. */
@@ -350,7 +350,7 @@ export function createShellService(options: ShellServiceOptions): ShellService {
     return selector ? document.querySelector(selector) : null;
   }
 
-  /** Beside the footer spacer where there is one (D54), and in a corner of the panel where not. */
+  /** After the footer spacer where there is one (D54), and in a corner of the panel where not. */
   function place(): void {
     const selector = tables.anchorSelectors?.footerSpacer ?? null;
     if (selector && rendersOn("footerSpacer", surface)) {
@@ -359,7 +359,7 @@ export function createShellService(options: ShellServiceOptions): ShellService {
         target,
         OWNER,
         (spacer) =>
-          mounts.attach(spacer, "before", PILL_ORDER, OWNER, () => pill, fail, "the RIG pill") ??
+          mounts.attach(spacer, "after", PILL_ORDER, OWNER, () => pill, fail, "the RIG pill") ??
           undefined,
         fail,
       );

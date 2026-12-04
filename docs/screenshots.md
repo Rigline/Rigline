@@ -237,7 +237,7 @@ This one installs a plugin into your live panel, so do it last.
     pnpm rigline add plugins/my-plugin
 
 *Developer: Reload Webviews*, then give a session three small tasks that each use one tool, so the
-badge reads *3 tool calls*. Crop the composer footer from the badge to the `RIG` pill.
+badge reads *3 tool calls*. Crop the composer footer from the model pill to the badge.
 
 Then take it out again, and put back the release's engine, since `add` injected with the
 workspace's own:

@@ -15,6 +15,7 @@ import {
 } from "../src/suite.ts";
 
 const SPACER = { anchor: "footerSpacer", at: "before" } as const;
+const AFTER_SPACER = { anchor: "footerSpacer", at: "after" } as const;
 /** At stage 2 the old look moves the model pill into a row of its own, and the new look squeezes. */
 const OLD_LOOK = runLook() === "old";
 
@@ -48,40 +49,53 @@ describe.skipIf(skip !== null)(
   () => {
     const boot = register(VERSION);
 
-    it("places an element before the footer spacer, ahead of the RIG pill, in a stamped slot", async () => {
+    it("places elements either side of the footer spacer, and the RIG pill before the mode picker", async () => {
       const slotted: FixturePlugin = {
         name: "slotted",
         manifest: {
-          elements: { badge: { title: "Badge", placements: [SPACER], default: SPACER } },
+          elements: {
+            badge: { title: "Badge", placements: [SPACER], default: SPACER },
+            tail: { title: "Tail", placements: [AFTER_SPACER], default: AFTER_SPACER },
+          },
         },
         source: `import { jsx } from "react/jsx-runtime";
 import { Pill } from "@rigline/plugin-api/ui";
-export default { setup(ctx) { ctx.element("badge", () => jsx(Pill, { children: "badge" })); } };`,
+export default { setup(ctx) {
+  ctx.element("badge", () => jsx(Pill, { children: "badge" }));
+  ctx.element("tail", () => jsx(Pill, { children: "tail" }));
+} };`,
       };
       const booted = await boot({ plugins: [slotted], layout: RIGLINE_OFF });
       const { page } = booted;
       try {
         await page.waitForSelector('[data-rigline-slot="slotted/badge"] .rigline-ui-pill');
+        await page.waitForSelector('[data-rigline-slot="slotted/tail"] .rigline-ui-pill');
+        await page.waitForSelector(".rigline-pill");
         const order = await page.evaluate(() => {
-          const slot = document.querySelector('[data-rigline-slot="slotted/badge"]');
+          const badge = document.querySelector('[data-rigline-slot="slotted/badge"]');
+          const run = [badge];
+          for (let i = 0; i < 4; i++) run.push(run[i]?.nextElementSibling ?? null);
+          const name = (e: Element | null) => {
+            if (e === null) return null;
+            if (e.classList.contains("spacer_gGYT1w")) return "spacer";
+            if (e.classList.contains("container_8RAulQ")) return "mode";
+            if (e.querySelector(".rigline-pill") !== null) return "rig";
+            return e.getAttribute("data-rigline-slot") ?? e.className;
+          };
           return {
-            owner: slot?.getAttribute("data-rigline-mount") ?? null,
-            text: slot?.textContent ?? null,
-            next: slot?.nextElementSibling?.getAttribute("data-rigline-mount") ?? null,
-            thenSpacer:
-              slot?.nextElementSibling?.nextElementSibling?.classList.contains("spacer_gGYT1w") ??
-              false,
+            owner: badge?.getAttribute("data-rigline-mount") ?? null,
+            text: badge?.textContent ?? null,
+            run: run.map(name),
           };
         });
         expect(order).toEqual({
           owner: "slotted",
           text: "badge",
-          next: "rigline",
-          thenSpacer: true,
+          run: ["slotted/badge", "spacer", "slotted/tail", "rig", "mode"],
         });
         expect(await coreCheck(page, "elements are placed")).toMatchObject({
           verdict: "pass",
-          detail: "1 placed, 0 off",
+          detail: "2 placed, 0 off",
         });
         expect(booted.consoleErrors).toEqual([]);
       } finally {
@@ -529,9 +543,10 @@ export default { setup(ctx) { ${["a", "b", "c", "d", "g"].map(item).join(" ")} }
           return {
             row: [...(zone?.querySelectorAll(".harness-item") ?? [])].map((e) => e.textContent),
             footer: [slot, slot?.nextElementSibling, slot?.nextElementSibling?.nextElementSibling]
-              .map(
-                (e) =>
-                  e?.getAttribute("data-rigline-slot") ?? e?.getAttribute("data-rigline-mount"),
+              .map((e) =>
+                e?.classList.contains("spacer_gGYT1w")
+                  ? "spacer"
+                  : e?.getAttribute("data-rigline-slot"),
               )
               .join(" "),
             d: document.querySelector('[data-rigline-slot="laid/d"]') !== null,
@@ -539,7 +554,7 @@ export default { setup(ctx) { ${["a", "b", "c", "d", "g"].map(item).join(" ")} }
         });
         expect(seen).toEqual({
           row: ["c", "a", "e", "b"],
-          footer: "laid/g early/f rigline",
+          footer: "laid/g early/f spacer",
           d: false,
         });
         expect(await coreCheck(page, "elements are placed")).toMatchObject({

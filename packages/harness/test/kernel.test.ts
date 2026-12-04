@@ -1458,8 +1458,7 @@ export default { setup(ctx) {
                 ?.parentElement?.classList.contains("inputFooter_gGYT1w") ?? false,
           };
         });
-        // Rigline's own pill after every plugin, nearest the spacer.
-        expect(placement.order).toEqual(["first", "second", "rigline"]);
+        expect(placement.order).toEqual(["first", "second"]);
         expect(placement.inFooter).toBe(true);
 
         const d = await booted.diagnostics();

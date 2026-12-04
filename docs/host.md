@@ -124,8 +124,8 @@ Dynamically imported after boot. In order:
    f. Call `setup(ctx)` in its own try/catch; keep its teardown. A promise instead disables the
       plugin (D109).
 7. Seal the replay buffer, in a `finally`.
-8. Start the shell (D88): place the RIG pill beside the footer spacer, or in a corner where there is
-   none; start the once-a-second check run that sets its failing count; and import
+8. Start the shell (D88): place the RIG pill after the footer spacer, before the permission-mode
+   picker, or in a corner where there is none (D54); start the once-a-second check run that sets its failing count; and import
    `runtime/shell.js`, the React root that draws the pill, the menu and every element. Failing to
    load it is an error in `diagnostics.errors` and costs the menu and the elements, never a plugin.
 

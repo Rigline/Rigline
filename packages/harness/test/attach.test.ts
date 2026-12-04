@@ -136,18 +136,16 @@ describe.skipIf(skipReason !== null)(
         await booted.page.waitForSelector(OURS);
         expect(await booted.page.textContent(OURS)).toBe("notes.md:10-12");
         expect(await booted.page.isChecked(BOX)).toBe(false);
-        // In the footer at the end of its left cluster, ahead of the RIG pill (D54).
+        // In the footer at the end of its left cluster (D54).
         expect(
           await booted.page.evaluate((chip) => {
             const slot = document.querySelector(chip)?.closest("[data-rigline-slot]");
-            const pill = slot?.nextElementSibling;
             return [
               slot?.parentElement?.classList.contains("inputFooter_gGYT1w"),
-              pill?.querySelector(".rigline-pill") !== null,
-              pill?.nextElementSibling?.classList.contains("spacer_gGYT1w"),
+              slot?.nextElementSibling?.classList.contains("spacer_gGYT1w"),
             ];
           }, OURS),
-        ).toEqual([true, true, true]);
+        ).toEqual([true, true]);
         expect(await booted.page.getAttribute(OURS, "title")).toBe(
           "Showing Claude your current file selection (3 lines selected)",
         );

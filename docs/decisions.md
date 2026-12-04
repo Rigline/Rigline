@@ -475,6 +475,12 @@ button. The point is not the position: it is that the width a decoration contrib
 depending on the stage, so the ladder converges. It converges at stage 2 while a chip is attached,
 which is the honest cost of adding width to a full row and is not a defect to tune away.
 
+**The RIG pill mounts after the spacer** (amended 2026-12-04, Leo). It is a control, as the
+permission-mode picker and the send button are, not a reading about the session, so it sits with
+them: last of the mounts after the spacer, immediately before the picker, which moves none of the
+app's controls. The spacer renders at every stage, so the pill's width is as constant after it as
+before.
+
 The general half is the damper. The host takes exactly one kind of corrective action — put this
 mount back where it belongs, re-anchor this watch to the element that replaced its own — and
 either, repeated on consecutive passes without settling, means the app is undoing it as fast as it

@@ -37,7 +37,7 @@ badge in the composer footer counting the session's tool calls, with a store, a 
 
 <!-- TODO screenshot: media/scaffold.png, as screenshots.md describes; then uncomment.
 <p align="center">
-  <img src="media/scaffold.png" width="600" alt="The composer footer with the scaffolded plugin's badge reading 3 tool calls, beside Rigline's RIG pill.">
+  <img src="media/scaffold.png" width="600" alt="The composer footer with the scaffolded plugin's badge reading 3 tool calls.">
 </p>
 -->
 

@@ -137,16 +137,14 @@ describe.skipIf(skip !== null)(
         await booted.page.waitForSelector(SHORT_ID);
 
         // The spacer rather than the model pill, because the footer measures its children and moves
-        // the pill out of itself at its widest stage (D54); Rigline's pill sits between, last by order.
+        // the pill out of itself at its widest stage (D54).
         const info = await booted.page.evaluate((selector) => {
           const pill = document.querySelector<HTMLElement>(selector);
           const slot = pill?.closest("[data-rigline-slot]") ?? null;
-          const next = slot?.nextElementSibling ?? null;
           return {
             owner: slot?.getAttribute("data-rigline-mount") ?? null,
             inFooter: slot?.parentElement?.classList.contains("inputFooter_gGYT1w") ?? false,
-            beforeRig: next?.getAttribute("data-rigline-mount") === "rigline",
-            thenSpacer: next?.nextElementSibling?.classList.contains("spacer_gGYT1w") ?? false,
+            thenSpacer: slot?.nextElementSibling?.classList.contains("spacer_gGYT1w") ?? false,
             text: pill?.textContent ?? null,
             title: pill?.title ?? null,
             others: document.querySelectorAll(
@@ -157,7 +155,6 @@ describe.skipIf(skip !== null)(
         expect(info).toMatchObject({
           owner: "session-id",
           inFooter: true,
-          beforeRig: true,
           thenSpacer: true,
           others: 0,
         });
