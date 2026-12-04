@@ -366,7 +366,14 @@ describe("toolCallsVerdict", () => {
 });
 
 describe("contextUsageVerdict", () => {
-  const stats = { readings: 3, asked: 1, answered: 1, canAsk: true, limitFrom: "Claude Code" };
+  const stats = {
+    readings: 3,
+    asked: 1,
+    answered: 1,
+    heard: 2,
+    canAsk: true,
+    limitFrom: "Claude Code",
+  };
 
   it("is n/a until both a reading and a limit have arrived", () => {
     expect(contextUsageVerdict(false, { used: 1, limit: 2 }, stats).detail).toContain(
@@ -374,14 +381,15 @@ describe("contextUsageVerdict", () => {
     );
     expect(contextUsageVerdict(true, { used: null, limit: 160_000 }, stats)).toEqual({
       verdict: "n/a",
-      detail: "no reading yet; 1 of 1 asks answered",
+      detail: "no reading yet; 1 of 1 asks answered, 2 of the panel's heard",
     });
   });
 
   it("passes with the percentage and where the limit came from", () => {
     expect(contextUsageVerdict(true, { used: 40_000, limit: 160_000 }, stats)).toEqual({
       verdict: "pass",
-      detail: "25%, limit from Claude Code; 3 readings, 1 of 1 asks answered",
+      detail:
+        "25%, limit from Claude Code; 3 readings, 1 of 1 asks answered, 2 of the panel's heard",
     });
   });
 

@@ -1,7 +1,7 @@
 /**
- * How full the session's context is: a bar in `rigRow` and a percentage in the composer footer.
- * The percentage is the panel's own, tokens used against where Claude Code compacts on its own;
- * the host derives both counts (D121), and this only draws them.
+ * How full the session's context is: a bar in `rigRow`, and a percentage and the auto-compact
+ * window in the composer footer. The percentage is the panel's own, tokens used against where
+ * Claude Code compacts on its own; the host derives the counts (D121), and this only draws them.
  */
 import {
   type ContextUsage,
@@ -25,7 +25,13 @@ const COLOURS: Readonly<Record<Band, string>> = {
   high: "var(--vscode-charts-red, #f14c4c)",
 };
 
-const UNKNOWN: ContextUsage = { used: null, limit: null, autoCompact: true, stale: false };
+const UNKNOWN: ContextUsage = {
+  used: null,
+  limit: null,
+  autoCompact: true,
+  stale: false,
+  window: null,
+};
 
 /** The whole percentage used, rounded as the panel rounds it, or null while there is none to show. */
 export function percentUsed(usage: ContextUsage): number | null {
@@ -54,6 +60,20 @@ export function tooltip(usage: ContextUsage): string {
   return `Context: ${of}\n${thousands(usage.used)} of ${thousands(usage.limit)} tokens`;
 }
 
+/** In the CLI's own spelling, which `/autocompact` also takes: 400k, 1m, 1.5m. */
+export function windowSize(tokens: number): string {
+  const k = Math.round(tokens / 1000);
+  return k < 1000 ? `${k}k` : `${Number((tokens / 1_000_000).toFixed(1))}m`;
+}
+
+export function windowTitle(usage: ContextUsage): string {
+  if (usage.window === null) return "Auto-compact window: not known yet";
+  const size = `${windowSize(usage.window)} tokens`;
+  return usage.autoCompact
+    ? `Auto-compact window: ${size}`
+    : `Context window: ${size} (auto-compact is off)`;
+}
+
 interface Props {
   readonly usage: Store<ContextUsage>;
 }
@@ -73,6 +93,17 @@ function Percent({ usage }: Props): ReactNode {
         }}
       >
         {percent ?? "–"}%
+      </span>
+    </Pill>
+  );
+}
+
+function Window({ usage }: Props): ReactNode {
+  const current = useStore(usage);
+  return (
+    <Pill muted={current.window === null} title={windowTitle(current)}>
+      <span style={{ display: "inline-block", minWidth: "4ch", textAlign: "center" }}>
+        {current.window === null ? "–" : windowSize(current.window)}
       </span>
     </Pill>
   );
@@ -126,5 +157,6 @@ export default definePlugin({
     const usage = storeFrom(ctx.onContextUsage, UNKNOWN);
     ctx.element("bar", () => <Bar usage={usage} />);
     ctx.element("percent", () => <Percent usage={usage} />);
+    ctx.element("window", () => <Window usage={usage} />);
   },
 });

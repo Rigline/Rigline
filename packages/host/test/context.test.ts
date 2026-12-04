@@ -7,16 +7,26 @@ import { describe, expect, it } from "vitest";
 import type { Bus } from "../src/kernel/bridge.ts";
 import { createContextService } from "../src/kernel/context.ts";
 
-const HARVESTED = [
+const MESSAGE_TYPES = [
   "io_message",
   "launch_claude",
   "get_context_usage",
   "get_context_usage_response",
 ];
 
+/** A version whose panel asks for a summary, as 2.1.336's does. */
+const SUMMARY = { messageTypes: MESSAGE_TYPES, outboundFields: { get_context_usage: ["detail"] } };
+/** A version whose panel sends the bare request, so every ask counts tokens. */
+const FULL = { messageTypes: MESSAGE_TYPES, outboundFields: { get_context_usage: [] } };
+
 function fakeBus() {
   const handlers = new Map<string, ((payload: unknown) => void)[]>();
-  const asks: { channelId: string; type: string; answer: (reply: unknown) => void }[] = [];
+  const asks: {
+    channelId: string;
+    type: string;
+    fields: unknown;
+    answer: (reply: unknown) => void;
+  }[] = [];
   const bus: Bus = {
     on(type, handler) {
       handlers.set(type, [...(handlers.get(type) ?? []), handler]);
@@ -24,8 +34,8 @@ function fakeBus() {
     },
     sealBuffer() {},
     rewriters: { add: () => () => {}, resend: () => false, outboundSeen: () => 0 },
-    ask(channelId, type) {
-      return new Promise((resolve) => asks.push({ channelId, type, answer: resolve }));
+    ask(channelId, type, fields) {
+      return new Promise((resolve) => asks.push({ channelId, type, fields, answer: resolve }));
     },
   };
   const emit = (type: string, payload: unknown) => {
@@ -34,6 +44,7 @@ function fakeBus() {
   return {
     bus,
     asks,
+    emit,
     launch: (channelId: string) => emit("launch_claude", { type: "launch_claude", channelId }),
     record: (message: unknown, channelId = "ch-1") =>
       emit("io_message", { type: "io_message", channelId, done: false, message }),
@@ -53,12 +64,12 @@ const result = {
   modelUsage: { opus: { contextWindow: 200_000, maxOutputTokens: 64_000 } },
 };
 
-const answer = (totalTokens: number, autoCompactThreshold = 160_000) => ({
+const answer = (totalTokens: number, autoCompactThreshold = 160_000, window = 200_000) => ({
   type: "get_context_usage_response",
   usage: {
     totalTokens,
-    maxTokens: 200_000,
-    rawMaxTokens: 200_000,
+    maxTokens: window,
+    rawMaxTokens: window,
     autoCompactThreshold,
     isAutoCompactEnabled: true,
   },
@@ -67,15 +78,18 @@ const answer = (totalTokens: number, autoCompactThreshold = 160_000) => ({
 /** Past the answer's promise. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-function follow(fake: ReturnType<typeof fakeBus>, types = HARVESTED) {
-  const service = createContextService(fake.bus, types);
+function follow(
+  fake: ReturnType<typeof fakeBus>,
+  tables: Parameters<typeof createContextService>[1] = SUMMARY,
+) {
+  const service = createContextService(fake.bus, tables);
   const seen: ContextUsage[] = [];
   service.subscribe((usage) => seen.push(usage));
   return { service, seen, last: () => seen.at(-1) };
 }
 
 describe("the context service", () => {
-  it("asks when a channel starts, and takes Claude Code's count and limit", async () => {
+  it("asks when a channel starts, and takes Claude Code's count, limit and window", async () => {
     const fake = fakeBus();
     const { last } = follow(fake);
     fake.launch("ch-1");
@@ -83,7 +97,13 @@ describe("the context service", () => {
 
     fake.asks[0]?.answer(answer(21_000));
     await settle();
-    expect(last()).toEqual({ used: 21_000, limit: 160_000, autoCompact: true, stale: false });
+    expect(last()).toEqual({
+      used: 21_000,
+      limit: 160_000,
+      autoCompact: true,
+      stale: false,
+      window: 200_000,
+    });
   });
 
   it("falls back to the panel's formula when nothing has been answered", () => {
@@ -93,7 +113,13 @@ describe("the context service", () => {
     fake.record({ type: "system", subtype: "init", model: "opus" });
     fake.record(start("msg_1", 50_100));
     fake.record(result);
-    expect(last()).toEqual({ used: 50_101, limit: 167_000, autoCompact: true, stale: false });
+    expect(last()).toEqual({
+      used: 50_101,
+      limit: 167_000,
+      autoCompact: true,
+      stale: false,
+      window: null,
+    });
   });
 
   it("keeps Claude Code's limit over the formula, and a live reading over a late answer", async () => {
@@ -123,18 +149,40 @@ describe("the context service", () => {
     expect(last()).toMatchObject({ used: 18_000, stale: false });
   });
 
-  it("asks again when the main model changes, and not when init repeats it", () => {
+  it("asks again when the main model changes, and not when init repeats it", async () => {
     const fake = fakeBus();
-    follow(fake);
+    follow(fake, FULL);
     fake.launch("ch-1");
     fake.asks[0]?.answer(null);
     fake.record({ type: "system", subtype: "init", model: "opus" });
     fake.record({ type: "system", subtype: "init", model: "opus" });
-    return settle().then(() => {
-      expect(fake.asks).toHaveLength(1);
-      fake.record({ type: "system", subtype: "init", model: "opus[1m]" });
-      expect(fake.asks).toHaveLength(2);
+    await settle();
+    expect(fake.asks).toHaveLength(1);
+    fake.record({ type: "system", subtype: "init", model: "opus[1m]" });
+    expect(fake.asks).toHaveLength(2);
+  });
+
+  it("caps the new model's formula with the old answer until the re-ask lands", async () => {
+    const fake = fakeBus();
+    const { last } = follow(fake, FULL);
+    fake.launch("ch-1");
+    fake.record({ type: "system", subtype: "init", model: "opus[1m]" });
+    fake.record({
+      type: "result",
+      modelUsage: {
+        "opus[1m]": { contextWindow: 1_000_000, maxOutputTokens: 64_000 },
+        small: { contextWindow: 200_000, maxOutputTokens: 64_000 },
+      },
     });
+    fake.asks[0]?.answer(answer(90_000, 367_000, 400_000));
+    await settle();
+    expect(last()).toMatchObject({ limit: 367_000, window: 400_000 });
+
+    fake.record({ type: "system", subtype: "init", model: "small" });
+    expect(last()).toMatchObject({ limit: 167_000, window: 400_000 });
+    fake.asks[1]?.answer(answer(90_000, 160_000));
+    await settle();
+    expect(last()).toMatchObject({ limit: 160_000, window: 200_000 });
   });
 
   it("asks one at a time", () => {
@@ -151,7 +199,7 @@ describe("the context service", () => {
     fake.launch("ch-1");
     fake.record(start("msg_1", 90_000));
     fake.launch("ch-2");
-    expect(last()).toMatchObject({ used: null, limit: null });
+    expect(last()).toMatchObject({ used: null, limit: null, window: null });
     fake.record(start("msg_2", 70_000), "ch-1");
     expect(last()).toMatchObject({ used: null });
   });
@@ -166,7 +214,10 @@ describe("the context service", () => {
 
   it("never asks a version that has not got the request", () => {
     const fake = fakeBus();
-    const { service } = follow(fake, ["io_message", "launch_claude"]);
+    const { service } = follow(fake, {
+      messageTypes: ["io_message", "launch_claude"],
+      outboundFields: {},
+    });
     fake.launch("ch-1");
     expect(fake.asks).toHaveLength(0);
     expect(service.stats.canAsk).toBe(false);
@@ -180,5 +231,98 @@ describe("the context service", () => {
     fake.asks[0]?.answer(answer(99_000));
     await settle();
     expect(last()).toMatchObject({ used: null });
+  });
+});
+
+describe("how often it asks", () => {
+  /** Answer every ask, including those an answer lets go, until none is waiting. */
+  async function answerAll(fake: ReturnType<typeof fakeBus>): Promise<void> {
+    let answered = 0;
+    while (answered < fake.asks.length) {
+      for (const pending of fake.asks.slice(answered)) pending.answer(answer(10_000));
+      answered = fake.asks.length;
+      await settle();
+    }
+  }
+
+  it("asks for a summary after the first reading and at every turn's end, where the panel does", async () => {
+    const fake = fakeBus();
+    follow(fake, SUMMARY);
+    fake.launch("ch-1");
+    await answerAll(fake);
+    expect(fake.asks.map((a) => a.fields)).toEqual([{ detail: "summary" }]);
+
+    fake.record(start("msg_1", 50_000));
+    expect(fake.asks).toHaveLength(2);
+    await answerAll(fake);
+    fake.record(start("msg_2", 60_000));
+    expect(fake.asks).toHaveLength(2);
+
+    fake.record(result);
+    expect(fake.asks).toHaveLength(3);
+    expect(fake.asks[2]?.fields).toEqual({ detail: "summary" });
+  });
+
+  it("asks after the first reading that follows a compaction or a model change", async () => {
+    const fake = fakeBus();
+    follow(fake, SUMMARY);
+    fake.launch("ch-1");
+    fake.record({ type: "system", subtype: "init", model: "opus" });
+    fake.record(start("msg_1", 50_000));
+    await answerAll(fake);
+    const before = fake.asks.length;
+
+    fake.record({ type: "system", subtype: "compact_boundary" });
+    await answerAll(fake);
+    fake.record(start("msg_2", 20_000));
+    expect(fake.asks).toHaveLength(before + 2);
+  });
+
+  it("asks only at a start, a compaction and a model change where every ask counts tokens", async () => {
+    const fake = fakeBus();
+    follow(fake, FULL);
+    fake.launch("ch-1");
+    await answerAll(fake);
+    fake.record(start("msg_1", 50_000));
+    fake.record(result);
+    expect(fake.asks).toHaveLength(1);
+    expect(fake.asks[0]?.fields).toBeUndefined();
+  });
+});
+
+describe("the panel's own asks", () => {
+  const panelAsks = (fake: ReturnType<typeof fakeBus>) =>
+    fake.emit("get_context_usage", { type: "get_context_usage", detail: "summary" });
+
+  it("take the limit and window from its answer, and leave the count to the live readings", async () => {
+    const fake = fakeBus();
+    const { last, service } = follow(fake);
+    fake.launch("ch-1");
+    fake.asks[0]?.answer(answer(10_000, 967_000, 1_000_000));
+    await settle();
+    fake.record(start("msg_1", 50_000));
+
+    panelAsks(fake);
+    fake.emit("get_context_usage_response", answer(12_345, 367_000, 400_000));
+    expect(last()).toMatchObject({ used: 50_001, limit: 367_000, window: 400_000 });
+    expect(service.stats.heard).toBe(1);
+  });
+
+  it("drop an answer to an ask made on the channel before", () => {
+    const fake = fakeBus();
+    const { last } = follow(fake);
+    fake.launch("ch-1");
+    panelAsks(fake);
+    fake.launch("ch-2");
+    fake.emit("get_context_usage_response", answer(12_345, 367_000, 400_000));
+    expect(last()).toMatchObject({ limit: null, window: null });
+  });
+
+  it("ignore a reply no ask of the panel's is waiting for", () => {
+    const fake = fakeBus();
+    const { last } = follow(fake);
+    fake.launch("ch-1");
+    fake.emit("get_context_usage_response", answer(12_345, 367_000, 400_000));
+    expect(last()).toMatchObject({ limit: null });
   });
 });

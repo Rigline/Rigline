@@ -108,4 +108,16 @@ describe("harvestOutboundPayloads against the corpus", () => {
       expect(keys).not.toContain("type");
     }
   });
+
+  // The context service asks for a summary exactly where the panel does (D121).
+  it.each(CORPUS_VERSIONS)("says whether %s asks for a context summary", (version) => {
+    const skip = missing(version);
+    if (skip) {
+      console.warn(skip);
+      return;
+    }
+    const fields = harvestOutboundPayloads(corpusBundles(version).webview).fields;
+    const since = CORPUS_VERSIONS.indexOf(version) >= CORPUS_VERSIONS.indexOf("2.1.336");
+    expect(fields.get_context_usage?.includes("detail") ?? false).toBe(since);
+  });
 });

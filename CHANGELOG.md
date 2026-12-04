@@ -12,18 +12,30 @@ it needs, its entry says so.
 
 ## Unreleased
 
+### Added
+
+- `context-meter` shows the auto-compact window in force beside the percentage, as `400k` or `1m`.
+  Plugins following the context get it as `window`.
+
 ### Changed
 
 - The RIG pill has moved to the right of the composer footer, with Claude Code's own controls, just
   left of the permission-mode picker. Elements placed in the footer stay where they were.
 - The RIG pill no longer shows a tooltip. Its count of failing checks is still read out by a screen
   reader.
+- With Claude Code 2.1.336 or later, Rigline asks Claude Code for a summary of the context's usage,
+  which makes no token-counting calls to Anthropic, and so asks after every turn.
 
 ### Fixed
 
 - With `model.requireChoice` on, *Diagnostics* in the session list no longer fails *mount: watches
   have found their element*. The session list has no composer, so there is nothing there to ask
   before sending, and the model gate's own line says so.
+- `context-meter` follows the auto-compact window when Claude Code lowers it after a session's
+  first reply, as *auto* does on most 1M models. It had measured against the whole 1M window until
+  the session compacted, at about 38%.
+- `context-meter` no longer measures against a new model's whole window for a moment after the
+  model changes.
 
 ## 2.3.1 — 2026-12-04
 

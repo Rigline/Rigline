@@ -3293,6 +3293,35 @@ Rigline's can lead to leaving the machine, and
 [anthropic-compliance.md](anthropic-compliance.md) says so. A plugin still may not cross that line:
 only the host asks, from a list no manifest reaches.
 
+**Amended (2026-12-04, Leo): the auto-compact window, and an ask after every turn.** From 2.1.336
+Claude Code resolves a window per session: `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, else a size
+`/autocompact` saved for the model, else *auto*, which lowers most 1M models to about 400k. Its
+answer is measured within that window: `rawMaxTokens` and `maxTokens` are the window, no longer the
+model's, and `autoCompactThreshold` is that window less the same reserve and buffer. `modelUsage`
+still states the model's window, so the formula cannot see a lowered one. Auto's lower window
+applies only once a request enrols the session, so the launch ask, the only one before a compaction,
+answered for a 1M window: a default Opus 5.5 session compacted near 367k with the meter at 38%.
+Read in the CLI (`resources/native-binary/claude.exe`) and live against it headless; enrolment
+itself was not seen live.
+
+- **A summary ask counts nothing.** `detail: "summary"` "answers from the last response's usage and
+  local estimates without the per-category token-count calls", in the CLI's own schema. Where the
+  panel sends `detail`, which the fields layer harvests, the service asks for a summary, and so also
+  asks at the first token reading after a start, a compaction or a model change, and at every
+  `result`. Elsewhere each ask still counts tokens, and the cadence above stands.
+- **The panel's own asks are heard.** 2.1.336's gauge divides by `min(formula, threshold)` and reads
+  the threshold with summary asks of its own. The service taps that request and its reply by their
+  own types, since tapping the envelopes would clone every request and reply on the bus, so a reply
+  belongs to the oldest unanswered ask and its channel. It takes the limit and window from it, never
+  the count: whether a live reading overtook the panel's ask cannot be told.
+- **A model change keeps the answer**, capping the new model's formula until the re-ask lands, as
+  the panel's gauge does, rather than falling back to the model's whole window.
+- **`window`** joins the usage a plugin is handed, and `context-meter` shows it as a pill.
+
+Not shown, by choice: where the window came from (`autocompactSource`), and that source `auto`
+skips threshold compaction and compacts only when the API refuses an over-long prompt (read in the
+CLI, not live), so there the meter reaches 100% before anything compacts.
+
 **D122. Rigline's row is as many rows as a person wants, each a place of its own (2026-10-07,
 Leo).** One row under the composer's controls fills up as plugins arrive. In edit mode a person
 starts a row by dropping an element on a new one below the last, and orders rows by a handle at

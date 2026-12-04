@@ -239,10 +239,14 @@ the input — is pinned where it can be tested.
 compacts (D121). The service follows one channel, the last `launch_claude`, and starts from nothing
 on a new one. *Used* is one API message's tokens from the main conversation's records: a
 `message_start` stream event, then `message_delta`, then the assistant records, each raising the
-count, and a new message replacing it. *Limit* is Claude Code's answer to an ask where it has
-given one, and the panel's own arithmetic over the `result`'s `modelUsage` otherwise. It asks when
-a channel starts, after a compaction and when `system/init`'s model changes, one at a time. From a
-compaction to the next reading the usage is *stale*. The pure half is `plugin-api/src/usage.ts`.
+count, and a new message replacing it. *Limit* and *window* are Claude Code's answer where it has
+given one, to the service's ask or to the panel's own, and the limit is the panel's arithmetic over
+the `result`'s `modelUsage` otherwise. It asks when a channel starts, after a compaction and when
+`system/init`'s model changes, one at a time; where the panel asks for a summary, which counts no
+tokens, also at the first reading after each of those and at every `result`. The panel's own ask
+and reply are tapped by their types rather than as envelopes, so a reply is matched to the oldest
+unanswered ask. From a compaction to the next reading the usage is *stale*. The pure half is
+`plugin-api/src/usage.ts`.
 
 **Cost** (`ctx.onSessionCost`). What the panel's session has cost, by Claude Code's own estimate
 (D129). The service follows the channel the way the context service does, in `kernel/channel.ts`,

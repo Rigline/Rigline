@@ -4,16 +4,19 @@
  * Follows the panel's channel (`channel.ts`); a new one starts from nothing. Tapped on first use,
  * as the session and tool services are.
  *
- * The limit is Claude Code's own answer to `get_context_usage` where it has given one, and the
- * panel's formula over the main model's window otherwise. It asks when a channel starts, after a
- * compaction and when the main model changes: never on a timer, since answering counts tokens with
- * Anthropic's API.
+ * The limit and the window are Claude Code's own answer to `get_context_usage`, to our ask or to
+ * the panel's, where it has given one, and the panel's formula over the main model's window
+ * otherwise. Where this version asks for a summary, which counts nothing with Anthropic's API, it
+ * asks after every turn; otherwise only when a channel starts, after a compaction and when the
+ * main model changes.
  */
 import {
+  type ContextAnswer,
   type ContextUsage,
   contextAnswer,
   contextReading,
   formulaLimit,
+  type IdentifierTables,
   type MessageTokens,
   type ModelWindow,
   mergeTokens,
@@ -25,11 +28,15 @@ import { followChannel } from "./channel.ts";
 /** The one request the host asks, and its reply, both of which must be harvested (D120). */
 const ASK = "get_context_usage";
 const ASK_REPLY = "get_context_usage_response";
+/** The panel's own asks awaiting a reply; each is answered within moments. */
+const PANEL_ASKS_HELD = 8;
 
 export interface ContextStats {
   readonly readings: number;
   readonly asked: number;
   readonly answered: number;
+  /** Answers to the panel's own asks that a limit was taken from. */
+  readonly heard: number;
   readonly canAsk: boolean;
   readonly limitFrom: "Claude Code" | "the panel's formula" | null;
 }
@@ -41,24 +48,35 @@ export interface ContextService {
   readonly stats: ContextStats;
 }
 
-export function createContextService(bus: Bus, messageTypes: readonly string[]): ContextService {
-  const canAsk = messageTypes.includes(ASK) && messageTypes.includes(ASK_REPLY);
+export function createContextService(
+  bus: Bus,
+  tables: Pick<IdentifierTables, "messageTypes" | "outboundFields">,
+): ContextService {
+  const canAsk = tables.messageTypes.includes(ASK) && tables.messageTypes.includes(ASK_REPLY);
+  const summary = canAsk && (tables.outboundFields[ASK]?.includes("detail") ?? false);
   const handlers = new Set<(usage: ContextUsage) => void>();
   let tapped = false;
 
   let channel: string | null = null;
   let tokens: MessageTokens | null = null;
   let answeredUsed: number | null = null;
-  let answered: { readonly limit: number | null; readonly autoCompact: boolean } | null = null;
+  let answered: Omit<ContextAnswer, "used"> | null = null;
+  /** The main model has changed since the answer, which until the next one only caps the formula. */
+  let superseded = false;
   let mainModel: string | null = null;
   let servedModel: string | null = null;
   let windows: Readonly<Record<string, ModelWindow>> = {};
   let stale = false;
   let wanted = false;
+  /** Ask at the next token reading, since the request behind it may have moved the window. */
+  let askOnReading = false;
   let asking = false;
+  /** The channel each of the panel's own asks went out on, oldest first. */
+  const panelAsks: (string | null)[] = [];
   let readings = 0;
   let asked = 0;
   let answers = 0;
+  let heard = 0;
   let usage = UNKNOWN_USAGE;
 
   function formula(): number | null {
@@ -68,24 +86,38 @@ export function createContextService(bus: Bus, messageTypes: readonly string[]):
     return window ? formulaLimit(window) : null;
   }
 
+  function limit(): number | null {
+    const fallback = formula();
+    if (answered === null || answered.limit === null) return fallback;
+    if (!superseded || !answered.autoCompact || fallback === null) return answered.limit;
+    return Math.min(fallback, answered.limit);
+  }
+
   function publish(): void {
     const next: ContextUsage = {
       used: tokens !== null ? tokens.input + tokens.output : answeredUsed,
-      limit: answered?.limit ?? formula(),
+      limit: limit(),
       autoCompact: answered?.autoCompact ?? true,
       stale,
+      window: answered?.window ?? null,
     };
     if (
       next.used === usage.used &&
       next.limit === usage.limit &&
       next.autoCompact === usage.autoCompact &&
-      next.stale === usage.stale
+      next.stale === usage.stale &&
+      next.window === usage.window
     ) {
       return;
     }
     usage = next;
     // A copy: a handler may unsubscribe itself, which is what being disabled does.
     for (const handler of [...handlers]) handler(next);
+  }
+
+  function take(answer: ContextAnswer): void {
+    answered = { limit: answer.limit, autoCompact: answer.autoCompact, window: answer.window };
+    superseded = false;
   }
 
   function ask(): void {
@@ -95,12 +127,12 @@ export function createContextService(bus: Bus, messageTypes: readonly string[]):
     asked++;
     const on = channel;
     const since = readings;
-    void bus.ask(on, ASK).then((reply) => {
+    void bus.ask(on, ASK, summary ? { detail: "summary" } : undefined).then((reply) => {
       asking = false;
       const answer = channel === on ? contextAnswer(reply) : null;
       if (answer !== null) {
         answers++;
-        answered = { limit: answer.limit, autoCompact: answer.autoCompact };
+        take(answer);
         // A reading that arrived while this was in flight is newer than the answer's count.
         if (readings === since && answer.used !== null) {
           tokens = null;
@@ -118,11 +150,13 @@ export function createContextService(bus: Bus, messageTypes: readonly string[]):
     tokens = null;
     answeredUsed = null;
     answered = null;
+    superseded = false;
     mainModel = null;
     servedModel = null;
     windows = {};
     stale = false;
     wanted = true;
+    askOnReading = summary;
     publish();
     ask();
   }
@@ -136,30 +170,58 @@ export function createContextService(bus: Bus, messageTypes: readonly string[]):
         tokens = mergeTokens(tokens, reading);
         if (reading.model !== null) servedModel = reading.model;
         stale = false;
+        if (askOnReading) {
+          askOnReading = false;
+          wanted = true;
+        }
         break;
-      case "windows":
-        windows = reading.windows;
+      case "result":
+        if (Object.keys(reading.windows).length > 0) windows = reading.windows;
+        if (summary) wanted = true;
         break;
       case "model":
         if (mainModel !== null && reading.model !== mainModel) {
-          answered = null;
+          superseded = true;
           wanted = true;
+          askOnReading = summary;
         }
         mainModel = reading.model;
         break;
       case "compacted":
         stale = true;
         wanted = true;
+        askOnReading = summary;
         break;
     }
     publish();
     ask();
   }
 
+  /**
+   * The panel's ask and its reply, tapped as their own types: the envelopes would clone every
+   * request and reply on the bus. Neither carries an id, so a reply belongs to the oldest ask.
+   */
+  function panelAsked(): void {
+    panelAsks.push(channel);
+    if (panelAsks.length > PANEL_ASKS_HELD) panelAsks.shift();
+  }
+
+  function panelAnswered(reply: unknown): void {
+    const on = panelAsks.shift();
+    const answer = on === channel && channel !== null ? contextAnswer(reply) : null;
+    if (answer === null) return;
+    heard++;
+    // Only the limit: whether a live reading overtook the panel's ask cannot be told.
+    take(answer);
+    publish();
+  }
+
   function tap(): void {
     if (tapped) return;
     tapped = true;
     followChannel(bus, { start, record });
+    bus.on(ASK, panelAsked);
+    bus.on(ASK_REPLY, panelAnswered);
   }
 
   return {
@@ -177,6 +239,7 @@ export function createContextService(bus: Bus, messageTypes: readonly string[]):
         readings,
         asked,
         answered: answers,
+        heard,
         canAsk,
         limitFrom:
           answered?.limit != null

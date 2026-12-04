@@ -4,13 +4,14 @@
  */
 import type { ContextUsage } from "@rigline/plugin-api";
 import { describe, expect, it } from "vitest";
-import { band, percentUsed, tooltip } from "./index.tsx";
+import { band, percentUsed, tooltip, windowSize, windowTitle } from "./index.tsx";
 
 const usage = (over: Partial<ContextUsage>): ContextUsage => ({
   used: 41_750,
   limit: 167_000,
   autoCompact: true,
   stale: false,
+  window: 200_000,
   ...over,
 });
 
@@ -48,5 +49,23 @@ describe("tooltip", () => {
     expect(tooltip(usage({ used: null }))).toContain("first reading");
     expect(tooltip(usage({ limit: null }))).toContain("not known yet");
     expect(tooltip(usage({ stale: true }))).toContain("compacted");
+  });
+});
+
+describe("windowSize", () => {
+  it("spells the window as the CLI does", () => {
+    expect(windowSize(400_000)).toBe("400k");
+    expect(windowSize(1_000_000)).toBe("1m");
+    expect(windowSize(1_500_000)).toBe("1.5m");
+    expect(windowSize(612_345)).toBe("612k");
+    expect(windowSize(999_600)).toBe("1m");
+  });
+});
+
+describe("windowTitle", () => {
+  it("says which window it is", () => {
+    expect(windowTitle(usage({ window: 400_000 }))).toBe("Auto-compact window: 400k tokens");
+    expect(windowTitle(usage({ autoCompact: false }))).toContain("auto-compact is off");
+    expect(windowTitle(usage({ window: null }))).toContain("not known yet");
   });
 });

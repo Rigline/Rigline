@@ -34,7 +34,8 @@ weekly updates, and `rigline restore` returns the extension to the bytes it ship
 These plugins come with Rigline, switched on:
 
 - **[context-meter](plugins/context-meter/README.md)**: how full the context is, as a percentage and
-  a bar, from the moment a session opens, turning yellow and then red as it nears compaction.
+  a bar, from the moment a session opens, turning yellow and then red as it nears compaction, and
+  the auto-compact window it is measured against.
 - **[usage-meter](plugins/usage-meter/README.md)**: what the session has cost, and your plan's
   five-hour and weekly limits, coloured by where each is heading at this pace.
 - **[model-favourites](plugins/model-favourites/README.md)**: your usual model-and-effort

@@ -16,6 +16,11 @@ export interface ContextUsage {
   readonly autoCompact: boolean;
   /** From a compaction until the next reading, during which `used` is from before it. */
   readonly stale: boolean;
+  /**
+   * The auto-compact window in force, which `limit` is measured within: a person's setting, or the
+   * size Claude Code picks for the model. Null until Claude Code has said.
+   */
+  readonly window: number | null;
 }
 
 export const UNKNOWN_USAGE: ContextUsage = Object.freeze({
@@ -23,6 +28,7 @@ export const UNKNOWN_USAGE: ContextUsage = Object.freeze({
   limit: null,
   autoCompact: true,
   stale: false,
+  window: null,
 });
 
 /** A model's window, as a `result` record's `modelUsage` states it. */
@@ -43,7 +49,7 @@ export type ContextReading =
       readonly input: number | null;
       readonly output: number | null;
     }
-  | { readonly kind: "windows"; readonly windows: Readonly<Record<string, ModelWindow>> }
+  | { readonly kind: "result"; readonly windows: Readonly<Record<string, ModelWindow>> }
   | { readonly kind: "model"; readonly model: string }
   | { readonly kind: "compacted" };
 
@@ -116,10 +122,8 @@ export function contextReading(message: unknown): ContextReading | null {
     return tokensOf(msg?.usage, text(msg?.id), model);
   }
   if (record.type === "result") {
-    const usage = asRecord(record.modelUsage);
-    if (usage === null) return null;
     const windows: Record<string, ModelWindow> = {};
-    for (const [model, entry] of Object.entries(usage)) {
+    for (const [model, entry] of Object.entries(asRecord(record.modelUsage) ?? {})) {
       const e = asRecord(entry);
       const contextWindow = count(e?.contextWindow);
       const maxOutputTokens = count(e?.maxOutputTokens);
@@ -127,7 +131,7 @@ export function contextReading(message: unknown): ContextReading | null {
         windows[model] = { contextWindow, maxOutputTokens };
       }
     }
-    return Object.keys(windows).length > 0 ? { kind: "windows", windows } : null;
+    return { kind: "result", windows };
   }
   if (record.type === "system") {
     if (record.subtype === "compact_boundary") return { kind: "compacted" };
@@ -183,14 +187,20 @@ export interface ContextAnswer {
   readonly used: number | null;
   readonly limit: number | null;
   readonly autoCompact: boolean;
+  readonly window: number | null;
 }
 
 export function contextAnswer(response: unknown): ContextAnswer | null {
   const usage = asRecord(asRecord(response)?.usage);
   if (usage === null) return null;
   const autoCompact = usage.isAutoCompactEnabled !== false;
-  const limit = autoCompact
-    ? count(usage.autoCompactThreshold)
-    : (count(usage.rawMaxTokens) ?? count(usage.maxTokens));
-  return { used: count(usage.totalTokens), limit: limit || null, autoCompact };
+  // The resolved auto-compact window, no longer the model's, since 2.1.336.
+  const window = count(usage.rawMaxTokens) ?? count(usage.maxTokens);
+  const limit = autoCompact ? count(usage.autoCompactThreshold) : window;
+  return {
+    used: count(usage.totalTokens),
+    limit: limit || null,
+    autoCompact,
+    window: window || null,
+  };
 }

@@ -595,7 +595,7 @@ async function main(): Promise<void> {
     mounts,
     session: createSessionService(bus),
     tools: createToolService(bus),
-    context: createContextService(bus, tables.messageTypes),
+    context: createContextService(bus, tables),
     cost: createCostService(bus),
     limits: createLimitsService(bus, peers),
     models,

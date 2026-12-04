@@ -97,11 +97,18 @@ describe("contextReading", () => {
       },
     });
     expect(contextReading(result)).toEqual({
-      kind: "windows",
+      kind: "result",
       windows: {
         "claude-opus-5-5": { contextWindow: 200_000, maxOutputTokens: 64_000 },
         "claude-haiku-4-5": { contextWindow: 200_000, maxOutputTokens: 8_192 },
       },
+    });
+  });
+
+  it("reads a result without windows as the end of a turn", () => {
+    expect(contextReading(io({ type: "result", subtype: "success" }))).toEqual({
+      kind: "result",
+      windows: {},
     });
   });
 
@@ -183,18 +190,20 @@ describe("contextAnswer", () => {
     usage,
   });
 
-  it("takes the CLI's own threshold while auto-compact is on", () => {
+  it("takes the CLI's own threshold and window while auto-compact is on", () => {
     const usage = {
       totalTokens: 52_000,
-      maxTokens: 200_000,
-      rawMaxTokens: 200_000,
-      autoCompactThreshold: 167_000,
+      maxTokens: 400_000,
+      rawMaxTokens: 400_000,
+      autoCompactThreshold: 367_000,
       isAutoCompactEnabled: true,
+      autocompactSource: "env",
     };
     expect(contextAnswer(answer(usage))).toEqual({
       used: 52_000,
-      limit: 167_000,
+      limit: 367_000,
       autoCompact: true,
+      window: 400_000,
     });
   });
 
@@ -209,6 +218,7 @@ describe("contextAnswer", () => {
       used: 52_000,
       limit: 200_000,
       autoCompact: false,
+      window: 200_000,
     });
   });
 

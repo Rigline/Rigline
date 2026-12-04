@@ -389,13 +389,14 @@ export function contextUsageVerdict(
     readonly readings: number;
     readonly asked: number;
     readonly answered: number;
+    readonly heard: number;
     readonly canAsk: boolean;
     readonly limitFrom: string | null;
   },
 ): CheckVerdict {
   if (!used) return { verdict: "n/a", detail: "no plugin here follows the context" };
   const asks = stats.canAsk
-    ? `${stats.answered} of ${stats.asked} asks answered`
+    ? `${stats.answered} of ${stats.asked} asks answered, ${stats.heard} of the panel's heard`
     : "this version cannot be asked";
   if (usage.used === null || usage.limit === null) {
     const missing = usage.used === null ? "no reading" : "no limit";
