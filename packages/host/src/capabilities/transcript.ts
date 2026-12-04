@@ -1,4 +1,4 @@
-import { ANCHORS, CONTRACTS, type Surface } from "@rigline/plugin-api/internal";
+import { CONTRACTS, rendersOn } from "@rigline/plugin-api/internal";
 import {
   type CapabilityModule,
   declaredSwitch,
@@ -6,20 +6,6 @@ import {
   usedOnSurface,
 } from "../kernel/types.ts";
 import { transcriptVerdict } from "../kernel/verdicts.ts";
-
-/**
- * Whether this surface renders transcript rows at all, by the anchor the capability finds them with.
- *
- * `transcriptRow` is measured as editor and sidebar, so the session list is not merely empty — it
- * can never have a row. Read from the table rather than by naming the surface, for the same reason
- * `ctx.watch` reads it (D68): the answer belongs to the anchor, and a surface named in a condition
- * here is a second place to correct when the app grows a fourth webview. Absent means *not yet
- * measured*, which must read as "assume it does".
- */
-function rendersRows(surface: Surface): boolean {
-  const spec = ANCHORS.transcriptRow as { readonly surfaces?: readonly Surface[] };
-  return !spec.surfaces || spec.surfaces.includes(surface);
-}
 
 /**
  * `ctx.decorateTranscript(build)`: one entry per transcript row, with its real time, and a node
@@ -49,7 +35,7 @@ export const transcriptModule: CapabilityModule<"transcript"> = {
     }
     return {
       decorateTranscript(build) {
-        if (!rendersRows(kernel.surface)) return () => {};
+        if (!rendersOn("transcriptRow", kernel.surface)) return () => {};
         if (contract.gaps(true, kernel.tables).length > 0) return () => {};
         if (!kernel.transcript.available()) {
           throw new Error(
@@ -69,7 +55,7 @@ export const transcriptModule: CapabilityModule<"transcript"> = {
       {
         name: "transcript: rows identified and timed",
         run: () => {
-          if (!rendersRows(kernel.surface)) {
+          if (!rendersOn("transcriptRow", kernel.surface)) {
             return {
               verdict: "n/a",
               detail: `the ${kernel.surface} surface renders no transcript`,

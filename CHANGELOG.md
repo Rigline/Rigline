@@ -12,6 +12,12 @@ it needs, its entry says so.
 
 ## Unreleased
 
+### Fixed
+
+- With `model.requireChoice` on, *Diagnostics* in the session list no longer fails *mount: watches
+  have found their element*. The session list has no composer, so there is nothing there to ask
+  before sending, and the model gate's own line says so.
+
 ## 2.3.1 — 2026-12-04
 
 ### Fixed

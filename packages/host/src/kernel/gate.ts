@@ -13,7 +13,9 @@ import {
   type ModelState,
   NO_MODEL_STATE,
   RIGLINE,
+  rendersOn,
   type RequireChoice,
+  type Surface,
 } from "@rigline/plugin-api/internal";
 import type { Bus } from "./bridge.ts";
 import type { ModelsService } from "./models.ts";
@@ -77,6 +79,8 @@ export interface GateService {
   readonly mode: RequireChoice;
   /** Why nothing is held although the mode asks for it, or null when the gate is running. */
   readonly idle: string | null;
+  /** Why this surface has no send to hold, which is no fault; null where it has a composer. */
+  readonly elsewhere: string | null;
   /** The types in `GATE_TYPES` this extension does not have. */
   readonly missing: readonly string[];
   readonly stats: GateStats;
@@ -91,6 +95,7 @@ export interface GateOptions {
   readonly mounts: MountService;
   /** The `composerBox` anchor's selector, or null where this extension has no such element. */
   readonly composerBox: string | null;
+  readonly surface: Surface;
   readonly messageTypes: readonly string[];
   readonly fail: (reason: string) => void;
 }
@@ -129,8 +134,11 @@ function wording(
 }
 
 export function installGate(options: GateOptions): GateService {
-  const { models, bus, mounts, composerBox, fail } = options;
+  const { models, bus, mounts, composerBox, surface, fail } = options;
   const missing = GATE_TYPES.filter((type) => !options.messageTypes.includes(type));
+  const elsewhere = rendersOn("composerBox", surface)
+    ? null
+    : `the ${surface} surface has no composer`;
   const stats = { held: 0, overridden: 0 };
   let ctrlEnterToSend = false;
   let stop: (() => void) | null = null;
@@ -161,12 +169,13 @@ export function installGate(options: GateOptions): GateService {
     get idle() {
       return idle;
     },
+    elsewhere,
     missing,
     stats,
     configure(settings) {
       mode = settings.requireChoice;
       idle = null;
-      if (mode === "off") {
+      if (mode === "off" || elsewhere !== null) {
         stop?.();
         stop = null;
         return;

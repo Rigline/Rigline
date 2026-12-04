@@ -88,7 +88,11 @@ describe.skipIf(skipReason !== null)(
     }
 
     async function gateLine(booted: Booted): Promise<string | undefined> {
-      return booted.page.evaluate(() => {
+      return checkLine(booted, "model gate");
+    }
+
+    async function checkLine(booted: Booted, name: string): Promise<string | undefined> {
+      return booted.page.evaluate((wanted) => {
         const bridge = (
           window as unknown as {
             __rigline?: {
@@ -102,11 +106,9 @@ describe.skipIf(skipReason !== null)(
           }
         ).__rigline;
         const groups = bridge?.checks?.run() ?? [];
-        const line = groups
-          .flatMap((g) => g.results)
-          .find((result) => result.name === "model gate");
+        const line = groups.flatMap((g) => g.results).find((result) => result.name === wanted);
         return line ? `${line.verdict}: ${line.detail}` : undefined;
-      });
+      }, name);
     }
 
     it("holds a send until something chooses, keeping the text, and lets the override send it", async () => {
@@ -339,6 +341,21 @@ describe.skipIf(skipReason !== null)(
         expect(await gateLine(booted)).toBe(
           "fail: the composer is not one element in this extension, so no send is held",
         );
+      } finally {
+        await booted.close();
+      }
+    }, 30000);
+
+    it("installs nothing on the session list, which has no composer, and is no fault there", async () => {
+      const booted = await boot({ model: UNLESS_DEFAULT, surface: "sessionList" });
+      try {
+        expect(await gateLine(booted)).toBe("n/a: the sessionList surface has no composer");
+        expect(await checkLine(booted, "mount: watches have found their element")).toBe(
+          "n/a: no watches on this surface",
+        );
+        expect(await booted.page.$('[data-rigline-style="gate"]')).toBeNull();
+        const d = await booted.diagnostics();
+        expect(d.errors).toEqual([]);
       } finally {
         await booted.close();
       }

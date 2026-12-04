@@ -92,9 +92,10 @@ Dynamically imported after boot. In order:
    what is live and sends anyway. It is drawn before anything is held, so a held send always has its
    way past on screen, and shown as soon as a new session needs a choice; a launch that resumes a
    session counts as chosen. Before any plugin loads, so the models service's taps are in before the
-   buffer seals. Off, nothing is installed. A read of `registry.js` that finds the mode changed puts
-   the interception in or takes it out; the send key's setting is read from boot whatever the mode,
-   since a gate switched on after the seal could not learn it.
+   buffer seals. Off, or on a surface the anchor table says has no `composerBox`, nothing is
+   installed, and the latter is no fault (D68). A read of `registry.js` that finds the mode changed
+   puts the interception in or takes it out; the send key's setting is read from boot whatever the
+   mode, since a gate switched on after the seal could not learn it.
    Install the editor-context hold where `registry.js`'s `editor` asks for one, which by default it
    does (D150), unless `attachGaps` finds a panel-session member or an anchor it rests on gone, in
    which case it says so and Claude Code's chip stays. `kernel/attach.ts` finds every session above

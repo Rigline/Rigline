@@ -320,6 +320,15 @@ export type AnchorName = keyof typeof ANCHORS;
 
 export const ANCHOR_NAMES = Object.keys(ANCHORS) as readonly AnchorName[];
 
+/**
+ * Whether `anchor` can render on `surface`, by the table. `surfaces` absent means not yet measured,
+ * which reads as yes: as no, it would switch off everything resting on half the table (D68).
+ */
+export function rendersOn(anchor: string, surface: Surface): boolean {
+  const spec = (ANCHORS as Partial<Record<string, AnchorSpec>>)[anchor];
+  return !spec?.surfaces || spec.surfaces.includes(surface);
+}
+
 /** Every name the table's `within` fields mention. */
 type WithinNames = {
   [K in AnchorName]: (typeof ANCHORS)[K] extends { readonly within: infer W } ? W : never;

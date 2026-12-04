@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ANCHOR_NAMES, ANCHORS, type AnchorName, type AnchorSpec } from "./anchors.ts";
+import { ANCHOR_NAMES, ANCHORS, type AnchorName, type AnchorSpec, rendersOn } from "./anchors.ts";
 
 /**
  * What the table must be true about itself, as against what it claims about the extension — that
@@ -104,5 +104,18 @@ describe("the anchor table", () => {
     const slotted = entries.filter(([, spec]) => (spec.slots ?? []).length > 0);
     expect(slotted.map(([name]) => name)).toEqual(["footerSpacer"]);
     expect(slotted.every(([, spec]) => spec.kind === "singleton")).toBe(true);
+  });
+});
+
+describe("rendersOn", () => {
+  it("answers from a measured entry's surfaces", () => {
+    expect(rendersOn("composerBox", "sidebar")).toBe(true);
+    expect(rendersOn("composerBox", "sessionList")).toBe(false);
+  });
+
+  it("reads an entry not yet measured, or no entry at all, as rendering everywhere", () => {
+    expect((ANCHORS.itemTime as AnchorSpec).surfaces).toBeUndefined();
+    expect(rendersOn("itemTime", "sessionList")).toBe(true);
+    expect(rendersOn("noSuchAnchor", "sessionList")).toBe(true);
   });
 });

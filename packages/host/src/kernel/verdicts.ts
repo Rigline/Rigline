@@ -496,6 +496,7 @@ export function modelChoiceVerdict(
 export interface GateLike {
   readonly mode: string;
   readonly idle: string | null;
+  readonly elsewhere: string | null;
   readonly missing: readonly string[];
   readonly stats: { readonly held: number; readonly overridden: number };
 }
@@ -506,6 +507,7 @@ export interface GateLike {
  */
 export function gateVerdict(gate: GateLike): CheckVerdict {
   if (gate.mode === "off") return { verdict: "n/a", detail: "off" };
+  if (gate.elsewhere !== null) return { verdict: "n/a", detail: gate.elsewhere };
   if (gate.idle !== null) return { verdict: "fail", detail: gate.idle };
   const counts = `${String(gate.stats.held)} held, ${String(gate.stats.overridden)} sent anyway`;
   if (gate.missing.length > 0) {

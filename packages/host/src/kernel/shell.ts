@@ -22,6 +22,7 @@ import {
   placeTitle,
   RIGLINE,
   RIGLINE_ELEMENTS,
+  rendersOn,
   rowNumbers,
   rowOf,
   type ModelState,
@@ -207,8 +208,7 @@ export function createShellService(options: ShellServiceOptions): ShellService {
     if (gap !== null) return { state: "unavailable", detail: gap };
     const anchor =
       typeof placement === "string" ? ZONES[placement as ZoneName].anchor : placement.anchor;
-    const spec: AnchorSpec | undefined = ANCHORS[anchor as AnchorName];
-    if (spec?.surfaces && !spec.surfaces.includes(surface)) {
+    if (!rendersOn(anchor, surface)) {
       return { state: "elsewhere", detail: `${anchor} is not on the ${surface} surface` };
     }
     const selector = tables.anchorSelectors?.[anchor] ?? null;
@@ -353,9 +353,8 @@ export function createShellService(options: ShellServiceOptions): ShellService {
   /** Beside the footer spacer where there is one (D54), and in a corner of the panel where not. */
   function place(): void {
     const selector = tables.anchorSelectors?.footerSpacer ?? null;
-    const spec: AnchorSpec = ANCHORS.footerSpacer;
-    if (selector && (!spec.surfaces || spec.surfaces.includes(surface))) {
-      const target = { anchor: "footerSpacer", selector, unique: spec.kind === "singleton" };
+    if (selector && rendersOn("footerSpacer", surface)) {
+      const target = { anchor: "footerSpacer", selector, unique: unique("footerSpacer") };
       mounts.watch(
         target,
         OWNER,

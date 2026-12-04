@@ -558,6 +558,7 @@ async function main(): Promise<void> {
     bus,
     mounts,
     composerBox: tables.anchorSelectors?.composerBox ?? null,
+    surface,
     messageTypes: tables.messageTypes,
     fail: (reason) => {
       diagnostics.errors.push(`gate: ${reason}`);

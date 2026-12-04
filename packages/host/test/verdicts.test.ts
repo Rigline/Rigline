@@ -56,12 +56,20 @@ describe("gateVerdict", () => {
   const running = {
     mode: "always",
     idle: null,
+    elsewhere: null,
     missing: [],
     stats: { held: 2, overridden: 1 },
   };
 
   it("is n/a when nobody asked for it", () => {
     expect(gateVerdict({ ...running, mode: "off" })).toEqual({ verdict: "n/a", detail: "off" });
+  });
+
+  it("is n/a on a surface with no composer, whatever else it lacks", () => {
+    const away = "the sessionList surface has no composer";
+    expect(
+      gateVerdict({ ...running, elsewhere: away, idle: "the composer is gone", missing: ["x"] }),
+    ).toEqual({ verdict: "n/a", detail: away });
   });
 
   it("passes with its counts while it runs as asked", () => {

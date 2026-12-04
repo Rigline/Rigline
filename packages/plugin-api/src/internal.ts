@@ -5,7 +5,7 @@
  */
 
 export type { AnchorSpec } from "./anchors.ts";
-export { ANCHORS } from "./anchors.ts";
+export { ANCHORS, rendersOn } from "./anchors.ts";
 export type { CapabilityContract, Declarations, Uses, UsesKey } from "./capabilities/index.ts";
 export {
   CONTRACTS,
