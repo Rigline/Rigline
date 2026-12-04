@@ -16,6 +16,8 @@ it needs, its entry says so.
 
 - The RIG pill has moved to the right of the composer footer, with Claude Code's own controls, just
   left of the permission-mode picker. Elements placed in the footer stay where they were.
+- The RIG pill no longer shows a tooltip. Its count of failing checks is still read out by a screen
+  reader.
 
 ### Fixed
 

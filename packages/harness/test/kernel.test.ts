@@ -822,6 +822,9 @@ export default { setup(ctx) { ctx.menu(() => { ${body} }); } };`,
       const { page } = booted;
       try {
         await page.waitForSelector(".rigline-pill-failing");
+        const rig = page.locator(".rigline-pill button");
+        expect(await rig.getAttribute("title")).toBeNull();
+        expect(await rig.getAttribute("aria-label")).toMatch(/^RIG, \d+ failing$/);
         await page.evaluate(() => {
           const w = window as unknown as { __copied?: string };
           document.execCommand = (command: string) => {

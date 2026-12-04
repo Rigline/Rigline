@@ -233,7 +233,6 @@ function Shell(
     [contributed, diagnosticsEntry, layoutEntry, laidOut, settingsEntry, tabs.length],
   );
   const placed = useStore(elements);
-  const summary = count > 0 ? `${count} failing` : "all checks pass";
 
   return (
     <>
@@ -243,7 +242,7 @@ function Shell(
             ref={button}
             aria-haspopup="menu"
             aria-expanded={open !== null}
-            title={`${summary} — click to ${open ? "close" : "open"} Rigline's menu`}
+            aria-label={count > 0 ? `RIG, ${count} failing` : undefined}
             // A click the keyboard made has no pointer detail, and opens onto the first item.
             onClick={(e) => setOpen(open ? null : e.detail === 0 ? "first" : "menu")}
           >

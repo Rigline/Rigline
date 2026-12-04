@@ -129,12 +129,14 @@ export default { setup(ctx) { ctx.element("badge", () => jsx(Pill, { children: "
             element: box('[data-rigline-slot="slotted/badge"] .rigline-ui-pill'),
             rig: box(".rigline-pill button"),
             background: rig ? getComputedStyle(rig).backgroundColor : null,
+            title: rig?.getAttribute("title") ?? null,
           };
         });
         expect(read.element).not.toBeNull();
         expect(read.rig?.height).toBe(read.element?.height);
         expect(read.rig?.mid).toBeCloseTo(read.element?.mid ?? Number.NaN, 0);
         expect(read.background).toBe("rgb(45, 125, 70)");
+        expect(read.title).toBeNull();
       } finally {
         await booted.close();
       }
