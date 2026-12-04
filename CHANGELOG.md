@@ -20,6 +20,8 @@ it needs, its entry says so.
 - **For plugin authors:** `footerMenuItem` resolves again on Claude Code 2.1.335 and later. It now
   borrows the footer pop-up row's current class, which has slightly different spacing from the old
   one.
+- **For plugin authors:** `userRow` no longer matches the panel's own notes, which Claude Code
+  2.1.336 renders with a user row's class and marker.
 
 ## 2.3.0 — 2026-11-23
 

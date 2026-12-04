@@ -215,7 +215,7 @@ describe("corpus", () => {
             '.timelineMessage_07S1Yg[data-testid="assistant-message"]',
           );
           expect(resolved.selectors.userRow).toBe(
-            ".userMessageContainer_07S1Yg[data-transcript-message]",
+            '.userMessageContainer_07S1Yg[data-transcript-message]:not([aria-label="Claude Code"])',
           );
           expect(resolved.selectors.sessionListItemName).toBe(
             ".sessionItem_OOQiHg .sessionName_OOQiHg",

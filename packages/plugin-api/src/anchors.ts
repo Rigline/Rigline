@@ -193,9 +193,9 @@ export const ANCHORS = {
     module: "07S1Yg",
     local: "userMessageContainer",
     kind: "collection",
-    refine: "[data-transcript-message]",
+    refine: '[data-transcript-message]:not([aria-label="Claude Code"])',
     description:
-      "A user transcript row. The refinement is the app's own row marker, which the two per-block containers nested inside the row do not carry.",
+      "A user transcript row. The refinement is the app's own row marker, which the per-block containers nested inside the row do not carry, less the panel's own notes, which wear the row's class and marker under Claude Code's name.",
     surfaces: ["editor", "sidebar"],
     when: "Most user rows carry it; a user row with IDE diagnostics wears the assistant row's class instead. Rely on transcriptRow to enumerate rows.",
   },

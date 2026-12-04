@@ -38,15 +38,17 @@ describe("the anchor table", () => {
   it("refines with a suffix selector and nothing that could widen it", () => {
     for (const [name, spec] of entries) {
       if (spec.refine === undefined) continue;
+      // A quoted attribute value is text, so its spaces and commas are not selector syntax.
+      const syntax = spec.refine.replace(/"[^"]*"|'[^']*'/g, '""');
       // A comma makes the selector a list, which matches more rather than less — the one
       // refinement mistake that turns the whole mechanism inside out.
-      expect(spec.refine, name).not.toContain(",");
+      expect(syntax, name).not.toContain(",");
       // A combinator would reach past the element the refinement is meant to be describing.
-      expect(spec.refine, name).not.toMatch(/[\s>+~]/);
+      expect(syntax, name).not.toMatch(/[\s>+~]/);
       // Attribute, pseudo-class or a second literal class: anything else is not a suffix.
       expect(spec.refine, name).toMatch(/^[[:.]/);
       // A hashed class would need resolving, and a refinement is not resolved.
-      expect(spec.refine, name).not.toMatch(/_[-_A-Za-z0-9]{6}(?![\w-])/);
+      expect(syntax, name).not.toMatch(/_[-_A-Za-z0-9]{6}(?![\w-])/);
     }
   });
 
