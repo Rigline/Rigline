@@ -12,6 +12,8 @@ it needs, its entry says so.
 
 ## Unreleased
 
+## 2.3.1 — 2026-12-04
+
 ### Fixed
 
 - On Claude Code 2.1.333 and later, elements placed before `footerSpacer` are back in the composer
