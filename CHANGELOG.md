@@ -12,6 +12,15 @@ it needs, its entry says so.
 
 ## Unreleased
 
+### Fixed
+
+- On Claude Code 2.1.333 and later, elements placed before `footerSpacer` are back in the composer
+  footer, and *Rigline: needs you* no longer reports that each of them loads without an optional
+  dependency.
+- **For plugin authors:** `footerMenuItem` resolves again on Claude Code 2.1.335 and later. It now
+  borrows the footer pop-up row's current class, which has slightly different spacing from the old
+  one.
+
 ## 2.3.0 — 2026-11-23
 
 ### Added

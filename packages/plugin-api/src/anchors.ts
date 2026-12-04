@@ -130,8 +130,8 @@ export const ANCHORS = {
     local: "spacer",
     kind: "singleton",
     knownSites: {
-      count: 2,
-      why: "the second is the footer's own fit measurement testing a child against the class, not a second gap",
+      count: 3,
+      why: "the other two are the footer's own fit measurement: one tests a child against the class, one reads the gap's width as the room a squeezed name may take",
     },
     description:
       "The flexible gap dividing the composer footer's left cluster from its right. The anchor for a footer decoration, and the reason is the footer rather than the gap: the footer measures the widths of its element children to decide a three-stage fit ladder, and resets that measurement through flushSync on any foreign mutation inside it, so a decoration whose footer membership changes with the stage fights the ladder that moved it (D54). This one renders in both layouts, so a decoration mounted against it contributes a constant width and the ladder converges. The footer counts the spacer itself as zero width, by class. Use mountBefore to land at the end of the left cluster; mountAfter puts a decoration out beside the send button.",
@@ -285,7 +285,7 @@ export const ANCHORS = {
   },
   footerMenuItem: {
     module: "8RAulQ",
-    local: "menuItem",
+    local: "menuItemV2",
     kind: "style",
     description: "A row in the footer pop-up.",
   },

@@ -126,9 +126,9 @@ describe("resolveAnchors", () => {
 
     it("exempts a style anchor, for which sharing a class is the whole point", () => {
       const resolved = resolveAnchors(
-        counted(mapWith(["8RAulQ", "menuItem"]), { "8RAulQ": { menuItem: 9 } }),
+        counted(mapWith(["8RAulQ", "menuItemV2"]), { "8RAulQ": { menuItemV2: 9 } }),
       );
-      expect(resolved.classes.footerMenuItem).toBe("menuItem_8RAulQ");
+      expect(resolved.classes.footerMenuItem).toBe("menuItemV2_8RAulQ");
       expect(resolved.ambiguous).toEqual([]);
     });
 
@@ -227,13 +227,17 @@ describe("corpus", () => {
         const { sites } = harvestClasses(corpusBundles(version).webview);
         // modelPill was applied twice until the agent-map button arrived in 2.1.269, which is the
         // drift `classes.reused` exists to report. timelineMessage gained the focus view's
-        // focus-run-in-background-row in 2.1.289, which assistantRow's testid refines out.
-        const since289 = CORPUS_VERSIONS.indexOf(version) >= CORPUS_VERSIONS.indexOf("2.1.289");
-        expect(sites.gGYT1w?.modelPill).toBe(version === "2.1.268" ? 2 : 3);
-        expect(sites["07S1Yg"]?.message).toBe(3);
-        expect(sites["07S1Yg"]?.userMessageContainer).toBe(3);
-        expect(sites.OOQiHg?.sessionName).toBe(2);
-        expect(sites["07S1Yg"]?.timelineMessage).toBe(version === "2.1.268" ? 6 : since289 ? 9 : 8);
+        // focus-run-in-background-row in 2.1.289, which assistantRow's testid refines out. By
+        // 2.1.336 every count had grown, and each new site was read against its refinement.
+        const since = (v: string) => CORPUS_VERSIONS.indexOf(version) >= CORPUS_VERSIONS.indexOf(v);
+        const [since289, since336] = [since("2.1.289"), since("2.1.336")];
+        expect(sites.gGYT1w?.modelPill).toBe(version === "2.1.268" ? 2 : since336 ? 4 : 3);
+        expect(sites["07S1Yg"]?.message).toBe(since336 ? 8 : 3);
+        expect(sites["07S1Yg"]?.userMessageContainer).toBe(since336 ? 7 : 3);
+        expect(sites.OOQiHg?.sessionName).toBe(since336 ? 3 : 2);
+        expect(sites["07S1Yg"]?.timelineMessage).toBe(
+          version === "2.1.268" ? 6 : since336 ? 12 : since289 ? 9 : 8,
+        );
       });
     });
   }

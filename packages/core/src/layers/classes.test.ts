@@ -304,9 +304,9 @@ describe("corpus", () => {
           const classes = classCount(map);
 
           expect(modules).toBeGreaterThanOrEqual(60);
-          expect(modules).toBeLessThanOrEqual(200);
+          expect(modules).toBeLessThanOrEqual(320);
           expect(classes).toBeGreaterThanOrEqual(600);
-          expect(classes).toBeLessThanOrEqual(2000);
+          expect(classes).toBeLessThanOrEqual(5000);
         },
       );
 
