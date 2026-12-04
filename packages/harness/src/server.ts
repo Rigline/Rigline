@@ -1,7 +1,7 @@
 /**
  * A tiny static server standing in for the installed extension directory: the fixture page, the
- * bundle's own CSS untouched, the bundle wrapped in the two lines the injector adds, and the
- * payload directory the injector would otherwise write beside it. No dependency reads or writes
+ * bundle wrapped in the two lines the injector adds, the snapshot's other webview files untouched,
+ * and the payload directory the injector would otherwise write beside it. No dependency reads or writes
  * the live extension directory; `bundleDir` is always a corpus snapshot.
  */
 import { readFile } from "node:fs/promises";
@@ -31,7 +31,7 @@ function contentType(path: string): string {
 }
 
 export interface HarnessOptions {
-  /** The corpus snapshot directory holding `webview/index.js` and `webview/index.css`. */
+  /** A corpus snapshot's `webview/` directory, every file of which is served. */
   readonly bundleDir: string;
   /** Where `preparePayload` wrote pre.js, post.js, generated.js, registry.js and plugins/. */
   readonly payloadDir: string;
@@ -75,31 +75,32 @@ async function handle(
     send(res, 200, page, "text/html");
     return;
   }
-  if (path === "/index.css") {
-    const body = await readFile(join(options.bundleDir, "index.css"));
-    send(res, 200, body, "text/css");
-    return;
-  }
   if (path === "/index.js") {
     const bundle = await readFile(join(options.bundleDir, "index.js"));
     const injected = Buffer.concat([Buffer.from(PRE_LINE), bundle, Buffer.from(POST_LINE)]);
     send(res, 200, injected, "application/javascript");
     return;
   }
-  if (path.startsWith("/rigline/")) {
-    // Confined to payloadDir: a leading ".." in the normalized tail cannot climb out of it,
-    // because a join with a "../" prefix still resolves under payloadDir's own parent check below.
-    const rel = normalize(path.slice("/rigline/".length)).replace(/^([.][.][/\\])+/, "");
-    const file = join(options.payloadDir, rel);
-    if (!file.startsWith(options.payloadDir + sep) && file !== options.payloadDir) {
-      send(res, 403, "forbidden", "text/plain");
-      return;
-    }
-    const body = await readFile(file);
-    send(res, 200, body, contentType(file));
+  const [root, rel] = path.startsWith("/rigline/")
+    ? [options.payloadDir, path.slice("/rigline/".length)]
+    : [options.bundleDir, path.slice(1)];
+  const file = confined(root, rel);
+  if (file === null) {
+    send(res, 403, "forbidden", "text/plain");
     return;
   }
-  send(res, 404, `not found: ${path}`, "text/plain");
+  const body = await readFile(file).catch(() => null);
+  if (body === null) {
+    send(res, 404, `not found: ${path}`, "text/plain");
+    return;
+  }
+  send(res, 200, body, contentType(file));
+}
+
+/** `rel` under `root`, or null if it would climb out: a leading ".." is stripped after normalizing. */
+function confined(root: string, rel: string): string | null {
+  const file = join(root, normalize(rel).replace(/^([.][.][/\\])+/, ""));
+  return file.startsWith(root + sep) ? file : null;
 }
 
 /** Start the harness server. Resolves once it is listening. */

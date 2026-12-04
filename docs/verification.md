@@ -109,7 +109,8 @@ Two sources of bundle text, and the difference matters:
   payload whose value is a call or an array. They are built to clear every layer's floor, so an
   install test can run against a fixture extension end to end.
 - **The corpus** (`c:\dev\kb\vscode-claude-code-versions\<version>\`, one directory per version
-  holding `extension.js`, `webview/index.js`, `webview/index.css` and `package.json`) is the only
+  holding `extension.js`, `package.json` and what the extension ships in `webview/`, which from
+  2.1.336 includes the files the bundle loads lazily, `math.js` among them) is the only
   guard against a regex drifting away from real minified output. A test that needs a version it does
   not have **skips with a reason** rather than failing, so a fresh clone is not blocked on a
   download — but a machine that develops Rigline should have it. The ground-truth tests sweep every
@@ -131,7 +132,8 @@ of bundler, which neither source shows on its own.
 then read what moved and commit `corpus.json` and `generated.ts` (D148). The command:
 
 - Copies the extension's own bytes, never its injected ones: the bundles a harvest would read, which
-  is the backup where one is current. It holds the injection lock while it does, so the companion
+  is the backup where one is current, and the rest of `webview/` but Rigline's own `rigline/`, which
+  the harness serves. It holds the injection lock while it does, so the companion
   cannot patch the directory mid-copy, and refuses a directory still being installed (D81) or a
   webview bundle that contains `rigline`. A host patch leaves no marker to look for, so that half
   rests on the backup and the lock.

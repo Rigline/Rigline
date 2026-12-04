@@ -252,7 +252,9 @@ async function openPanel(
   page.setDefaultTimeout(10000);
   const consoleErrors: string[] = [];
   page.on("console", (msg: ConsoleMessage) => {
-    if (msg.type() === "error") consoleErrors.push(msg.text());
+    if (msg.type() !== "error") return;
+    const { url } = msg.location();
+    consoleErrors.push(url === "" ? msg.text() : `${msg.text()} (${url})`);
   });
   page.on("pageerror", (err) => consoleErrors.push(`pageerror: ${err.message}`));
 

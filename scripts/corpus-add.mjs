@@ -7,8 +7,10 @@
  */
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -31,6 +33,8 @@ import { fail, ROOT, say } from "./lib/workspace.mjs";
 const LABEL = "corpus:add";
 const RECORD = join(ROOT, "packages", "core", "test", "corpus.json");
 const GENERATED = join(ROOT, "generated.ts");
+/** In `webview/`: the two bundles copied by name, and what Rigline itself writes there. */
+const COPIED_OR_OURS = new Set(["index.js", "index.css", "index.js.orig", "rigline"]);
 
 const args = process.argv.slice(2);
 if (args.length > 1) fail(`expected at most one version: ${args.join(" ")}`, LABEL);
@@ -63,6 +67,11 @@ const refused = withInjectionLock({ what: LABEL, onWait: say }, () => {
   copyFileSync(pristineHostPath(ext), join(staging, "extension.js"));
   copyFileSync(join(ext, WEBVIEW_CSS), join(staging, WEBVIEW_CSS));
   copyFileSync(join(ext, "package.json"), join(staging, "package.json"));
+  // The files the bundle loads lazily, which the harness serves as the installed directory would.
+  for (const name of readdirSync(join(ext, "webview"))) {
+    if (COPIED_OR_OURS.has(name)) continue;
+    cpSync(join(ext, "webview", name), join(staging, "webview", name), { recursive: true });
+  }
 
   // The webview only: a host patch is a same-size substitution with no marker to find.
   if (readFileSync(join(staging, "webview", "index.js")).includes("rigline")) {
