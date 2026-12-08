@@ -72,6 +72,12 @@ The file is written **only when the bytes change**, because a change needs *Deve
 Window*, which ends every Claude session in that window. An install that changes nothing must not
 cost anybody a turn.
 
+Since 2.1.339 the extension's `main` is `start.js`, which runs `extension.js` from a V8 code cache it
+keeps beside it as `extension.<electron>-<node>-<arch>.compiled`. V8 checks only the source's length,
+which a patch never changes; what makes a patched file miss the cache and compile fresh is
+`start.js`'s own hash over source and cache. When `start.js` changes, check that hash is still there,
+or a patch runs as the code it replaced.
+
 ## When a patch is refused
 
 Three conditions, all reported by plugin name, none of them fatal to the install:

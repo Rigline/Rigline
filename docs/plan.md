@@ -126,6 +126,17 @@ what a plugin is written against.
   in fifty concurrent runs of its own file, cause not found. If it is the product's, a panel shows
   "–%" until the first turn's reading. The test's miss now names what the host sent and what the
   pill shows; triggered by that report.
+- **A blank panel after an update to 2.1.339, seen once.** One machine updating 2.1.336 to 2.1.339
+  under the 2.3.1 engine showed every panel blank behind Claude Code's *couldn't load* notice; the
+  same machine updating 2.1.337 to 2.1.339 was fine, and neither its logs nor `rigline doctor`
+  explained it. Not reproduced: the engine injects 2.1.339 the same, byte for byte, with or without
+  an injected 2.1.336 beside it; that injection boots in the harness behind the notice's own
+  detector, both looks, both surfaces; and an isolated VS Code 1.149, signed in, loads the panel and
+  every plugin. The injector writes the payload before the bundle's import of it, and
+  `clearLeftovers` takes only directories VS Code has already deleted. Unreproduced is the update
+  itself landing under running windows. Triggered by a second report: capture the notice's detail
+  line, the *A Claude Code panel…* line in Claude Code's output channel, and whether the blank
+  survives *Developer: Reload Window*.
 - **The RIG pill as an element** (D97). Triggered by somebody asking to move it; weigh a person
   switching off the one control that always reaches the menu.
 - **Colour on `Pill`** (D89): any colour allowed, the theme's own the easy choice. Triggered by the
