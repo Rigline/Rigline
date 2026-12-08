@@ -35,6 +35,10 @@ build in. The directory is per working tree, so a worktree's plans are not in th
   re-proposing: a content check on the bundle's tail was evidenced against the corpus and rejected,
   because a rule that fits today's bundler refuses every install the day it changes.
 - [docs/decisions.md](docs/decisions.md): the numbered principles and decisions, in order.
+- [docs/research/](docs/research/): evidenced reads of Claude Code that a decision cites, each claim
+  marked with how far it was verified, keeping what no decision used. Nothing that only one build
+  can locate, and nothing of Anthropic's internal flag or telemetry names: those go in a `notes/`
+  folder beside the version's snapshot in `c:\dev\kb`.
 
 The internals, for a contributor to Rigline itself. The shape, not the argument — the argument is in
 decisions.md, and each doc cites the decisions it rests on.

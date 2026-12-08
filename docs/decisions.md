@@ -3301,8 +3301,9 @@ model's, and `autoCompactThreshold` is that window less the same reserve and buf
 still states the model's window, so the formula cannot see a lowered one. Auto's lower window
 applies only once a request enrols the session, so the launch ask, the only one before a compaction,
 answered for a 1M window: a default Opus 5.5 session compacted near 367k with the meter at 38%.
-Read in the CLI (`resources/native-binary/claude.exe`) and live against it headless; enrolment
-itself was not seen live.
+Read in the CLI and the panel, run headless, and seen in VS Code, where the pill moved from 1M to
+400k after a session's first reply; the reads, and how far each was verified, are
+[research/auto-compact-window.md](research/auto-compact-window.md).
 
 - **A summary ask counts nothing.** `detail: "summary"` "answers from the last response's usage and
   local estimates without the per-category token-count calls", in the CLI's own schema. Where the
@@ -3321,6 +3322,10 @@ itself was not seen live.
 Not shown, by choice: where the window came from (`autocompactSource`), and that source `auto`
 skips threshold compaction and compacts only when the API refuses an over-long prompt (read in the
 CLI, not live), so there the meter reaches 100% before anything compacts.
+
+Rigline does not set the window. The one path that reaches a running session is `/autocompact` sent
+as a user message, which is how the panel's own card answers, and D120 forbids it; `apply_flag_settings`
+takes the key, but a running session's answer does not move.
 
 **D122. Rigline's row is as many rows as a person wants, each a place of its own (2026-10-07,
 Leo).** One row under the composer's controls fills up as plugins arrive. In edit mode a person
