@@ -12,6 +12,8 @@ it needs, its entry says so.
 
 ## Unreleased
 
+## 2.3.2 — 2026-12-09
+
 ### Added
 
 - `context-meter` shows the auto-compact window in force beside the percentage, as `400k` or `1m`.
