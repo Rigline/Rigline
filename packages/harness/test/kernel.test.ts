@@ -92,6 +92,31 @@ const KERNEL_MODELS = [
   },
 ];
 
+const SAVED_SESSION = "30000000-3000-4000-8000-300000000000";
+const SAVED_FROM = Date.parse("2026-11-01T09:00:00.000Z");
+const SAVED_RECORDS = 120;
+
+/**
+ * A saved transcript past the host's framing threshold, a prompt and an answer a minute apart, each
+ * row's text naming its record so the row can be matched to the time that record carries.
+ */
+function savedTranscript(): unknown[] {
+  const padding = "x".repeat(1200);
+  return Array.from({ length: SAVED_RECORDS }, (_, i) => {
+    const uuid = `30000000-3000-4000-8000-${String(i + 1).padStart(12, "0")}`;
+    const timestamp = new Date(SAVED_FROM + i * 60_000).toISOString();
+    const text = `saved record ${i} ${padding}`;
+    return i % 2 === 0
+      ? { type: "user", uuid, timestamp, message: { role: "user", content: text } }
+      : {
+          type: "assistant",
+          uuid,
+          timestamp,
+          message: { id: `msg_saved_${i}`, role: "assistant", content: [{ type: "text", text }] },
+        };
+  });
+}
+
 interface SettingsWindow {
   readonly __settings?: {
     readonly own: Record<string, unknown>;
@@ -507,6 +532,72 @@ export default { setup() {} };`,
         await booted.close();
       }
     }, 20000);
+
+    it("times a reopened session's rows from a load the host sends in frames (D151)", async () => {
+      const stamper: FixturePlugin = {
+        name: "stamper",
+        manifest: { uses: { transcript: true } },
+        source: `export default { setup(ctx) {
+    ctx.decorateTranscript((entry) => {
+      const d = document.createElement("i");
+      d.className = "harness-at";
+      d.dataset.at = entry.at === null ? "" : String(entry.at);
+      return d;
+    });
+  } };`,
+      };
+      const booted = await boot({
+        plugins: [stamper],
+        appSession: { id: SAVED_SESSION, messages: savedTranscript() },
+      });
+      const { page } = booted;
+      try {
+        await page.evaluate((sessionId) => {
+          const w = window as unknown as { __harness: { push(message: unknown): void } };
+          w.__harness.push({
+            type: "request",
+            channelId: "",
+            requestId: "",
+            request: { type: "activate_session", sessionId },
+          });
+        }, SAVED_SESSION);
+        const saved = () =>
+          page.evaluate(() =>
+            [...document.getElementsByClassName("message_07S1Yg")].flatMap((row) => {
+              const record = /saved record (\d+) /.exec(row.textContent ?? "")?.[1];
+              const at = row.querySelector<HTMLElement>(".harness-at")?.dataset.at;
+              return record === undefined ? [] : [{ record: Number(record), at }];
+            }),
+          );
+        await expect
+          .poll(
+            async () => {
+              const rows = await saved();
+              return rows.length === SAVED_RECORDS && rows.every((r) => r.at !== undefined);
+            },
+            { timeout: 10000 },
+          )
+          .toBe(true);
+
+        // Each row's own record's time, which only the load carries.
+        const wrong = (await saved()).filter(
+          (r) => r.at !== String(SAVED_FROM + r.record * 60_000),
+        );
+        expect(wrong).toEqual([]);
+        // Sent as the host sends it: the envelope, then three slices of fifty.
+        const framed = await page.evaluate(
+          () => (window as unknown as { __harness: { framed: number[] } }).__harness.framed,
+        );
+        expect(framed).toEqual([4]);
+        const d = await booted.diagnostics();
+        expect(d.transcript.timed).toBe(d.transcript.rows);
+        expect(d.transcript.rows).toBe(d.transcript.entries);
+        expect(d.errors).toEqual([]);
+        expect(booted.consoleErrors).toEqual([]);
+      } finally {
+        await booted.close();
+      }
+    }, 30000);
 
     it("identifies a row React reused for a different message by the message it now shows", async () => {
       // The record completing a streamed response takes over the streamed row's element, whether

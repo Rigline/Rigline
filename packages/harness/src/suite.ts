@@ -33,7 +33,7 @@ import {
 import { afterAll, beforeAll, onTestFailed } from "vitest";
 import { CORPUS_VERSIONS, missing, versionDir } from "../../core/test/corpus.ts";
 import { type FixturePlugin, preparePayload, type RemovedIdentifiers } from "./payload.ts";
-import type { AppModels, Look } from "./page.ts";
+import type { AppModels, AppSession, Look } from "./page.ts";
 import { type Harness, startHarness } from "./server.ts";
 
 export type { FixturePlugin, RemovedIdentifiers } from "./payload.ts";
@@ -176,6 +176,8 @@ export interface BootOptions {
    * session as it does live. Absent, it offers none.
    */
   readonly appModels?: AppModels;
+  /** A session saved on disk, which the fake host lists and loads when `activate_session` opens it. */
+  readonly appSession?: AppSession;
   /** The window's look. Absent, the run's: `RIGLINE_HARNESS_LOOK`, or the old look. */
   readonly look?: Look;
 }
@@ -383,6 +385,7 @@ export function register(version: string): (options?: BootOptions) => Promise<Bo
       appTimestamps: options.appTimestamps,
       appTimeFormat: options.appTimeFormat,
       appModels: options.appModels,
+      appSession: options.appSession,
       look: options.look ?? runLook(),
     });
     const context = await browser.newContext();

@@ -24,7 +24,15 @@ export interface FixturePageOptions {
   readonly appTimeFormat?: string;
   /** The models Claude Code offers and what the panel launches on. Absent, it offers none. */
   readonly appModels?: AppModels;
+  /** A session saved on disk, which the fake host lists and loads. Absent, it lists none. */
+  readonly appSession?: AppSession;
   readonly look: Look;
+}
+
+export interface AppSession {
+  readonly id: string;
+  /** The CLI records its transcript holds, in order. */
+  readonly messages: readonly unknown[];
 }
 
 /**
@@ -114,11 +122,10 @@ export const REPLY_TABLE: Readonly<Record<string, Readonly<Record<string, unknow
 /**
  * `REPLY_TABLE` as a literal for the page's inline script, with the two settings the app's own
  * message stamp reads folded into `init`'s state, which is where the extension host carries them
- * and where the webview feeds its `config` from. `</` is split because the browser ends a
- * `<script>` at the first one, whatever the JavaScript around it means.
+ * and where the webview feeds its `config` from.
  */
 function replyTableLiteral(options: FixturePageOptions): string {
-  const { appTimeFormat, appModels } = options;
+  const { appTimeFormat, appModels, appSession } = options;
   const init = REPLY_TABLE.init as { readonly state: Record<string, unknown> };
   const state: Record<string, unknown> = {
     ...init.state,
@@ -148,15 +155,46 @@ function replyTableLiteral(options: FixturePageOptions): string {
     };
   }
   if (Object.keys(claudeSettings).length > 0) state.claudeSettings = claudeSettings;
+  if (appSession !== undefined) {
+    const row = { id: appSession.id, summary: "A saved session", lastModified: Date.now() };
+    table = {
+      ...table,
+      list_sessions_request: { type: "list_sessions_response", sessions: [row] },
+    };
+  }
   table = { ...table, init: { ...REPLY_TABLE.init, state } };
-  return JSON.stringify(table).split("</").join("<\\/");
+  return scriptLiteral(table);
+}
+
+/** `value` as a literal for the page's inline script, `</` split because it ends a `<script>`. */
+function scriptLiteral(value: unknown): string {
+  return JSON.stringify(value).split("</").join("<\\/");
 }
 
 const fakeHost = (options: FixturePageOptions): string => `
   const replyTable = ${replyTableLiteral(options)};
+  const savedSession = ${scriptLiteral(options.appSession ?? null)};
 
+  // As the extension host's send() posts (D151): whole under its threshold, and from it up in
+  // frames, a session load as its envelope and then slices of its messages.
+  const FRAME_FROM = 131072;
+  function frame(value) {
+    return new TextEncoder().encode(JSON.stringify(value));
+  }
   function sendFromExtension(message) {
-    window.postMessage({ type: "from-extension", message }, "*");
+    if (JSON.stringify(message).length < FRAME_FROM) {
+      window.postMessage({ type: "from-extension", message }, "*");
+      return;
+    }
+    let parts = [frame(message)];
+    if (message.type === "response" && message.response.type === "get_session_response") {
+      const { messages, ...rest } = message.response;
+      const size = Math.max(50, Math.ceil(messages.length / 100));
+      parts = [frame({ ...message, response: rest })];
+      for (let i = 0; i < messages.length; i += size) parts.push(frame(messages.slice(i, i + size)));
+    }
+    window.__harness.framed.push(parts.length);
+    window.postMessage({ type: "from-extension", parts }, "*");
   }
 
   function harnessUuid() {
@@ -201,6 +239,8 @@ const fakeHost = (options: FixturePageOptions): string => `
 
   window.__harness = {
     sent: [],
+    // The frame count of each post sent as parts.
+    framed: [],
     push: sendFromExtension,
     // One CLI record down the app's channel, as the relay would send it.
     pushRecord(message) {
@@ -237,6 +277,11 @@ const fakeHost = (options: FixturePageOptions): string => `
   function replyHost(m) {
     if (m.type === "request") {
       const reqType = m.request && m.request.type;
+      if (reqType === "get_session_request" && savedSession && m.request.sessionId === savedSession.id) {
+        const response = { type: "get_session_response", messages: savedSession.messages };
+        sendFromExtension({ type: "response", requestId: m.requestId, response });
+        return;
+      }
       const scripted = replyTable[reqType];
       const response = scripted || {};
       if (!scripted) console.warn("[harness host] no scripted reply, sending {} for", reqType, m);

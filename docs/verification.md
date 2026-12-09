@@ -191,9 +191,9 @@ Four pieces:
   branch into something a rewrite test can observe. `test/page.test.ts` holds each key to a real
   message type and each reply to the one the harvest pairs with its request, reading the committed
   `generated.ts`, so it runs without corpus or browser and is exact only while that file and
-  `HARNESS_VERSION` are the same extension. Nothing it sends makes the app post
-  `update_session_state`, so `ctx.onSessionId` reports `null` throughout, and behaviour that needs a
-  session id — session-id's click-to-copy — is not covered at this tier.
+  `HARNESS_VERSION` are the same extension. Only opening a saved session (`appSession`, below) makes
+  the app post `update_session_state`, and no test of a session id does that yet, so session-id's
+  click-to-copy is not covered at this tier.
 - **`appModels`** boots the fake host offering a model list and launching on a model and an
   effort, so the panel seeds its own session as it does live; a test of what is live boots with it
   rather than pushing `update_state`, which never moves a running session's picker. The shapes the
@@ -201,6 +201,12 @@ Four pieces:
   `applied`, and `applied.model` a concrete id. Without either, boot fails as a timeout waiting for
   the model pill, and the reason is a page error in `consoleErrors`. A pushed `update_state` keeps
   `authStatus`, or the panel drops to its sign-in screen.
+- **`appSession`** gives the fake host a session saved on disk: it lists it and answers
+  `get_session_request` for it, and a test opens it by pushing the host's own `activate_session`.
+  Every post the fake host makes goes out as the real host's does from 2.1.340: `message` under
+  131,072 characters of JSON and `parts` from there up, a session load as its envelope and then
+  slices of its messages (D151). `__harness.framed` records each framed post's frame count, so a test
+  can show the framing happened rather than assume it.
 - **`preparePayload`** writes exactly what a real injector would leave on disk: `pre.js` and
   `post.js` copied from `@rigline/core`'s `dist/bundled`, `generated.js` harvested fresh from the
   corpus version, a `registry.js` baking whichever fixture plugins the test wants, and each plugin's
