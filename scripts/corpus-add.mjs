@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Snapshot an installed Claude Code version into the corpus, record it, and when it is the newest
- * move `generated.ts` and so the harness to it (D148). Writes, never commits.
+ * move `generated.ts` and so the harness to it (D148). A snapshot already on disk and unrecorded is
+ * recorded as it stands when it holds the installed bytes. Writes, never commits.
  *
  * Usage: pnpm corpus:add [version]
  */
@@ -27,7 +28,7 @@ import {
   wholenessProblem,
   withInjectionLock,
 } from "@rigline/core";
-import { pickInstalled, previousVersion, withVersion } from "./lib/corpus.mjs";
+import { firstDifference, pickInstalled, previousVersion, withVersion } from "./lib/corpus.mjs";
 import { fail, ROOT, say } from "./lib/workspace.mjs";
 
 const LABEL = "corpus:add";
@@ -51,9 +52,8 @@ if (installed === null) {
 }
 const { dir: ext, version } = installed;
 const target = join(record.dir, version);
-if (record.versions.includes(version) || existsSync(target)) {
-  fail(`the corpus already has ${version}`, LABEL);
-}
+if (record.versions.includes(version)) fail(`the corpus already has ${version}`, LABEL);
+const existing = existsSync(target);
 
 // Under the injector's lock, so the companion cannot back up and patch the directory mid-copy.
 const refused = withInjectionLock({ what: LABEL, onWait: say }, () => {
@@ -78,14 +78,26 @@ const refused = withInjectionLock({ what: LABEL, onWait: say }, () => {
     rmSync(staging, { recursive: true, force: true });
     return `${ext}'s webview bundle contains Rigline's loader, so it has no pristine copy`;
   }
-  renameSync(staging, target);
-  return null;
+  if (!existing) {
+    renameSync(staging, target);
+    return null;
+  }
+  // Never written over: it may hold notes, and once the extension moves on it is the only copy.
+  const differs = firstDifference(staging, target);
+  rmSync(staging, { recursive: true, force: true });
+  return differs === null
+    ? null
+    : `${target} is already there, without ${ext}'s ${differs}; move it aside to snapshot again`;
 });
 if (refused !== null) fail(refused, LABEL);
 
 const versions = withVersion(record.versions, version);
 writeFileSync(RECORD, `${JSON.stringify({ ...record, versions }, null, 2)}\n`);
-say(`snapshotted ${version} into ${target}`);
+say(
+  existing
+    ? `${target} already held ${version}'s bytes, so it is recorded as it stands`
+    : `snapshotted ${version} into ${target}`,
+);
 
 const previous = previousVersion(record.versions, version);
 if (previous !== null && existsSync(join(record.dir, previous))) {

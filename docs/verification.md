@@ -137,6 +137,10 @@ then read what moved and commit `corpus.json` and `generated.ts` (D148). The com
   cannot patch the directory mid-copy, and refuses a directory still being installed (D81) or a
   webview bundle that contains `rigline`. A host patch leaves no marker to look for, so that half
   rests on the backup and the lock.
+- Records a version already snapshotted but not yet recorded, as one taken before an update deleted
+  it is, when every file it would copy matches the snapshot's, and otherwise refuses naming the file
+  that does not. It never writes over a snapshot, and files only the snapshot has, its `notes/`
+  among them, are not compared.
 - Adds the version to `corpus.json` and prints `rigline diff` against the version below it.
 - When the version is now the newest, runs `codegen` on the new corpus directory, which rewrites
   `generated.ts` and so moves the harness, and reports any anchor the version leaves ambiguous. A

@@ -1,8 +1,33 @@
 /**
  * The version arithmetic behind `pnpm corpus:add` (D148): which installed directory to snapshot,
- * and where the new version sits in the record.
+ * where the new version sits in the record, and whether a snapshot already on disk is that one.
  */
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import semver from "semver";
+
+/**
+ * The first file under `staged` that `existing` lacks or holds different bytes for, as a `/` path,
+ * or null. Files only `existing` has are not compared.
+ */
+export function firstDifference(staged, existing, prefix = "") {
+  for (const entry of readdirSync(join(staged, prefix), { withFileTypes: true })) {
+    const path = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
+    if (entry.isDirectory()) {
+      const inner = firstDifference(staged, existing, path);
+      if (inner !== null) return inner;
+      continue;
+    }
+    let held;
+    try {
+      held = readFileSync(join(existing, path));
+    } catch {
+      return path;
+    }
+    if (!held.equals(readFileSync(join(staged, path)))) return path;
+  }
+  return null;
+}
 
 /** `versions` with `version` added, oldest first. */
 export function withVersion(versions, version) {
