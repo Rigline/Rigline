@@ -22,6 +22,11 @@ it needs, its entry says so.
   `ctx.onPromptCache`.
 - An anchor, `cacheIndicator`, for Claude Code's prompt-cache indicator.
 
+### Fixed
+
+- The pointer over a pill that does nothing when clicked, such as the context percentage or the
+  auto-compact window, is an arrow rather than a text cursor.
+
 ## 2.3.2 — 2026-12-09
 
 ### Added

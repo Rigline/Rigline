@@ -21,6 +21,7 @@ export const PILL_CSS = `
   font-size: 0.85em;
   line-height: 1;
   white-space: nowrap;
+  cursor: default;
 }
 .rigline-ui-pill-content,
 .rigline-ui-pill-flash {

@@ -51,9 +51,36 @@ not seen, **[gap]** searched and not settled.
 - **In doubt** is no model served yet, or a model pick, a fallback, an effort or a thinking change
   since the last answered turn. It withholds only the warm tooltip. **[code]**
 - **A session load** runs each saved record through the same handler, with no receipt, so the
-  anchor is the saved records' `timestamp`s. **[code]** Whether the extension's load keeps each
-  record's `usage` was not read in `extension.js`, whose reader is the CLI's session store. **[gap]**
-  The panel's own handling of loaded replies would be dead code without it. **[inferred]**
+  anchor is the saved records' `timestamp`s. **[code]** The extension's load keeps each record's
+  `usage`: after *Reload Webviews*, a session whose last reply was a minute old opened with
+  `cache-clock` at `60m`, which only a loaded reply's `cache_creation` can set. **[panel]**
+  2026-12-09.
+
+## Where the panel keeps it
+
+The record is `promptCacheRecord`, a signal on the panel's session object, beside the
+`modelSelection` and `effortLevel` that Rigline's models service already reads there: `{ messageId,
+anchorAt, ttl, recacheTokens, compactedAt }`, with `anchorAt` already on the webview's clock. The
+field and that shape are in every corpus version from 2.1.268, which predates the indicator itself;
+`promptCacheIsInDoubt` is a getter beside it from 2.1.336. **[code]** The rule over the record
+differs a little by version: 2.1.268 keeps a compaction only for the same message, and reads a
+compaction with no lifetime as unknown rather than cold. **[code]**
+
+## What makes the next request miss
+
+- **Anthropic's caching reference**, as bundled with Claude Code 2.1.340's `claude-api` skill
+  (`shared/prompt-caching.md`, *Invalidation hierarchy*), not checked against the live docs page:
+  a model switch loses every cache, since caches are per model; a `speed` change, which is fast
+  mode, loses the system and messages caches; a `thinking` or `effort` change always loses the
+  messages cache, and on some models the others too. A per-message effort message avoids the loss,
+  behind the `mid-conversation-output-config` beta.
+- **The CLI does not send that form.** Its binary names the mid-conversation betas for system
+  messages, their clearing and tool changes, and not the one for output config, so an effort change
+  goes out at the top level. **[code]** Its own cache-break detection compares each request with
+  the last and names, among others, the model, the effort, the thinking mode, fast mode, auto mode,
+  the system prompt and the betas as the things that changed. **[code]**
+- Switching between a model's standard and 1M-context variants changes a beta header, not the
+  model id the reply records. Whether that alone loses the cache was not settled. **[gap]**
 
 ## Cost notes
 
