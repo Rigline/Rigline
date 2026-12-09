@@ -43,7 +43,9 @@ reopened session's transcript is the post most likely to pass the threshold, and
 source of times for the rows it brings, so a session with history lost every row's time:
 **[panel]** 2026-12-09, a reopened session reported `rows=247 entries=247 timed=0`, and
 `time-marks` "1241 rows, none carried a time". A new session's rows are timed by `io_message`
-records, each small, which is why new sessions looked fine. **[inferred]**
+records, each small, which is why new sessions looked fine. **[inferred]** With D151, the same
+session reopened read `timed=247` of 247, and `time-marks` marked 494 of 494; cloning the joined
+`get_session_response` for the taps was the bus's worst at 1.9 ms. **[panel]**
 
 ## Also new in the same `send()`
 
