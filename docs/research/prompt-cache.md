@@ -79,8 +79,30 @@ compaction with no lifetime as unknown rather than cold. **[code]**
   goes out at the top level. **[code]** Its own cache-break detection compares each request with
   the last and names, among others, the model, the effort, the thinking mode, fast mode, auto mode,
   the system prompt and the betas as the things that changed. **[code]**
-- Switching between a model's standard and 1M-context variants changes a beta header, not the
-  model id the reply records. Whether that alone loses the cache was not settled. **[gap]**
+- **A model's standard and 1M variants.** Read by a research agent on 2026-12-10 in the sources
+  named, and not re-read here, so each is **[docs]** at one remove:
+  - On current models there is no switch to make. 1M is the default for every model that has it,
+    with no beta header (platform.claude.com, *Context windows*, "Context window sizes by model"),
+    and Claude Code 2.1.311 "Changed model names and IDs to drop the `[1m]` suffix and its label on
+    models where the suffix has no effect" (Claude Code's CHANGELOG). Its model-config page says
+    `opus[1m]` has "No effect when `opus` already resolves to Opus 4.7 or later", and likewise
+    `sonnet[1m]` for Sonnet 5 and 5.5.
+  - Where the suffix still means something (Opus 4.6 and Sonnet 4.6 reach 1M only through it, per
+    the same page), the one measurement found is a single report, anthropics/claude-code issue
+    65805 (2.1.167, Opus 4.8): a resume that dropped `[1m]` reused 0 of 8,758 cached tokens, where a
+    control that kept it reused all of them. The header was already functionally inert on that
+    model, so the miss came from the header or from something else in Claude Code's request that
+    follows the suffix; the report cannot tell which. **[third party]**
+  - No long-context price tier that would suggest separate cache entries: 1M is at standard
+    pricing, and caching discounts "apply at standard rates across the full context window"
+    (platform.claude.com, *Pricing*, "Long context pricing").
+  - The API's *What invalidates the cache* table, and the *Actions that invalidate the cache* list
+    on Claude Code's own prompt-caching page, have no entry for a beta header or a context window.
+    Claude Code's page: "two requests share a cache only when their model, speed, and prefix match".
+  - Searched, not found: any Claude Code CHANGELOG entry pairing `[1m]` with the cache; GitHub
+    issues for "1M context cache", "context-1m", "1m cache miss", "opus[1m] cache",
+    "anthropic-beta cache"; web or forum measurements of toggling 1M; a public capture of the
+    system prompt's model line showing `[1m]`.
 
 ## Cost notes
 
