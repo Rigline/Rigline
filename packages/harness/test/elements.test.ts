@@ -16,7 +16,7 @@ import {
 
 const SPACER = { anchor: "footerSpacer", at: "before" } as const;
 const AFTER_SPACER = { anchor: "footerSpacer", at: "after" } as const;
-/** At stage 2 the old look moves the model pill into a row of its own, and the new look squeezes. */
+/** At stage 2 the old look moves the model pill into a row of its own, and the new look keeps it. */
 const OLD_LOOK = runLook() === "old";
 
 interface CheckLine {
@@ -73,25 +73,36 @@ export default { setup(ctx) {
         await page.waitForSelector(".rigline-pill");
         const order = await page.evaluate(() => {
           const badge = document.querySelector('[data-rigline-slot="slotted/badge"]');
-          const run = [badge];
-          for (let i = 0; i < 4; i++) run.push(run[i]?.nextElementSibling ?? null);
           const name = (e: Element | null) => {
             if (e === null) return null;
             if (e.classList.contains("spacer_gGYT1w")) return "spacer";
             if (e.classList.contains("container_8RAulQ")) return "mode";
             if (e.querySelector(".rigline-pill") !== null) return "rig";
+            if (e.hasAttribute("data-mic-slot")) return "mic";
             return e.getAttribute("data-rigline-slot") ?? e.className;
           };
+          const run = [badge];
+          while (run.length < 8 && name(run.at(-1) ?? null) !== "mode") {
+            run.push(run.at(-1)?.nextElementSibling ?? null);
+          }
           return {
             owner: badge?.getAttribute("data-rigline-mount") ?? null,
             text: badge?.textContent ?? null,
             run: run.map(name),
           };
         });
+        // The new look portals its mic button into a slot of its own, and the pill stays left of it (D54).
         expect(order).toEqual({
           owner: "slotted",
           text: "badge",
-          run: ["slotted/badge", "spacer", "slotted/tail", "rig", "mode"],
+          run: [
+            "slotted/badge",
+            "spacer",
+            "slotted/tail",
+            "rig",
+            ...(OLD_LOOK ? [] : ["mic"]),
+            "mode",
+          ],
         });
         expect(await coreCheck(page, "elements are placed")).toMatchObject({
           verdict: "pass",
@@ -283,14 +294,14 @@ export default { setup(ctx) {
         await page.evaluate(() => {
           const w = window as unknown as {
             __lines: string[];
-            __squeezed: boolean;
+            __stages: Set<string>;
             __rigline: { checks: { run(): { results: CheckLine[] }[] } };
           };
           w.__lines = [];
-          w.__squeezed = false;
+          w.__stages = new Set();
           const poll = (): void => {
             const footer = document.querySelector<HTMLElement>(".inputFooter_gGYT1w");
-            w.__squeezed ||= (footer?.dataset.squeeze ?? "") !== "";
+            w.__stages.add(footer?.dataset.fitStage ?? "");
             for (const group of w.__rigline.checks.run()) {
               for (const r of group.results) {
                 if (r.name === "mount: nodes are where the host put them") {
@@ -308,14 +319,14 @@ export default { setup(ctx) {
             await page.waitForTimeout(30);
           }
         }
-        const { lines, squeezed } = await page.evaluate(() => {
-          const w = window as unknown as { __lines: string[]; __squeezed: boolean };
-          return { lines: w.__lines, squeezed: w.__squeezed };
+        const { lines, stages } = await page.evaluate(() => {
+          const w = window as unknown as { __lines: string[]; __stages: Set<string> };
+          return { lines: w.__lines, stages: [...w.__stages] };
         });
         // The trigger, seen: the old look moves the pill between containers and the host puts the
-        // footer's nodes back after it; the new look keeps the pill where it is and squeezes.
+        // footer's nodes back after it; the new look keeps the pill where it is and changes stage.
         if (OLD_LOOK) expect(lines.some((l) => l.includes("being put back"))).toBe(true);
-        else expect(squeezed).toBe(true);
+        else expect(stages.length).toBeGreaterThan(1);
         expect(lines.filter((l) => l.startsWith("fail"))).toEqual([]);
 
         // Then held at stage 2: the fit stops moving, with the badge still before the spacer (D54).

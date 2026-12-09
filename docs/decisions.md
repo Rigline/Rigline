@@ -477,9 +477,12 @@ which is the honest cost of adding width to a full row and is not a defect to tu
 
 **The RIG pill mounts after the spacer** (amended 2026-12-04, Leo). It is a control, as the
 permission-mode picker and the send button are, not a reading about the session, so it sits with
-them: last of the mounts after the spacer, immediately before the picker, which moves none of the
-app's controls. The spacer renders at every stage, so the pill's width is as constant after it as
-before.
+them: last of the mounts after the spacer, and so first of the app's own controls there, which moves
+none of them. The spacer renders at every stage, so the pill's width is as constant after it as
+before. That was immediately before the picker until 2.1.340, whose new look renders a cold-cache
+reading and a slot for its mic button between the spacer and the picker (amended 2026-12-09). The
+pill stays left of them rather than mounting against the picker, which would put it in among the
+app's controls, between the mic and the picker.
 
 The general half is the damper. The host takes exactly one kind of corrective action — put this
 mount back where it belongs, re-anchor this watch to the element that replaced its own — and

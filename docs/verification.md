@@ -219,9 +219,10 @@ test, and `pnpm vitest --project harness-new` runs one look. Where a test meets 
 asserts both halves rather than skipping one:
 
 - At fit stage 2 the old look moves the model pill into `modelPillRow`. The new look keeps the pill
-  in the footer and squeezes it, setting `data-squeeze` and `data-lowered`. Wait for
-  `data-fit-stage="2"`, never for the pill row, and count a settled footer with `footerChanges()`,
-  which watches all three attributes.
+  in the footer and may squeeze or lower parts of it, setting `data-squeeze` and `data-lowered`;
+  from 2.1.340 it squeezes only the agents pill, which the harness never draws, so a harness footer
+  only changes stage. Wait for `data-fit-stage="2"`, never for the pill row, and count a settled
+  footer with `footerChanges()`, which watches all three attributes.
 - While an element is hovered or focused, the new look's tooltip moves its `title` into `data-tip`.
   Read a tip with `tipOf()`.
 - The new look asks the host for the theme's token colours (`get_code_colors`) and throws on a reply

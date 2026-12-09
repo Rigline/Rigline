@@ -39,9 +39,22 @@ export type Look = "old" | "new";
  * session from when it launches.
  */
 export interface AppModels {
-  readonly list: readonly unknown[];
+  readonly list: readonly AppModel[];
   readonly setting: string;
   readonly effort: string | null;
+}
+
+/**
+ * One model as the host's config reply carries it. The host's own schema requires `description`,
+ * and the new look's picker throws on a model without one.
+ */
+export interface AppModel {
+  readonly value: string;
+  readonly resolvedModel?: string;
+  readonly displayName: string;
+  readonly description: string;
+  readonly supportsEffort?: boolean;
+  readonly supportedEffortLevels?: readonly string[];
 }
 
 /**
@@ -122,11 +135,8 @@ function replyTableLiteral(options: FixturePageOptions): string {
     claudeSettings.effective ??= {};
     claudeSettings.sources = [];
     // The CLI's applied model is a concrete id, which the panel compares with its picker's.
-    const entry = appModels.list.find(
-      (m) => (m as { readonly value?: unknown } | null)?.value === appModels.setting,
-    ) as { readonly resolvedModel?: unknown } | undefined;
-    const model =
-      typeof entry?.resolvedModel === "string" ? entry.resolvedModel : appModels.setting;
+    const entry = appModels.list.find((m) => m.value === appModels.setting);
+    const model = entry?.resolvedModel ?? appModels.setting;
     claudeSettings.applied = { model, effort: appModels.effort };
     table = {
       ...table,

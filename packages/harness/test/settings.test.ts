@@ -22,10 +22,16 @@ const MODELS = [
     value: "opus",
     resolvedModel: "claude-opus-5-5",
     displayName: "Opus",
+    description: "Most capable for complex work",
     supportsEffort: true,
     supportedEffortLevels: ["medium", "high"],
   },
-  { value: "haiku", resolvedModel: "claude-haiku-5-5", displayName: "Haiku" },
+  {
+    value: "haiku",
+    resolvedModel: "claude-haiku-5-5",
+    displayName: "Haiku",
+    description: "Fastest for quick answers",
+  },
 ];
 
 /** A plugin with a tab of its own, that reports what `onSettings` hands it. */

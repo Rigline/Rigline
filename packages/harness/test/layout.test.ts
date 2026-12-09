@@ -27,7 +27,7 @@ import {
 
 const SPACER = { anchor: "footerSpacer", at: "before" } as const;
 const AFTER_SPACER = { anchor: "footerSpacer", at: "after" } as const;
-/** At stage 2 the old look moves the model pill into a row of its own, and the new look squeezes. */
+/** At stage 2 the old look moves the model pill into a row of its own, and the new look keeps it. */
 const OLD_LOOK = runLook() === "old";
 const TOKEN = "ABCDEFGHIJKLMNOPQRSTUV";
 const COMPANION: SaveRecord = { token: TOKEN, scheme: "vscode" };

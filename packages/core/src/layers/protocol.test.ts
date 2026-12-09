@@ -216,6 +216,7 @@ describe("harvestProtocol against the corpus", () => {
     }
 
     const heldSessions = CORPUS_VERSIONS.indexOf(version) >= CORPUS_VERSIONS.indexOf("2.1.284");
+    const voiceCalls = CORPUS_VERSIONS.indexOf(version) >= CORPUS_VERSIONS.indexOf("2.1.340");
     expect(protocol.outboundNotifications).toEqual([
       "cancel_request",
       "close_channel",
@@ -227,6 +228,7 @@ describe("harvestProtocol against the corpus", () => {
       "response",
       "start_speech_to_text",
       "stop_speech_to_text",
+      ...(voiceCalls ? ["voice_call"] : []),
     ]);
 
     expect(protocol.inboundPushes).toContain("io_message");
