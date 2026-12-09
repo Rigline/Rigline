@@ -4,6 +4,7 @@
  */
 import type { CapabilityModule } from "../kernel/types.ts";
 import { anchorsModule } from "./anchors.ts";
+import { promptCacheModule } from "./cache.ts";
 import { classesModule } from "./classes.ts";
 import { contextModule } from "./context.ts";
 import { costModule } from "./cost.ts";
@@ -35,6 +36,7 @@ export const MODULES: readonly CapabilityModule[] = [
   contextModule,
   costModule,
   limitsModule,
+  promptCacheModule,
   modelsModule,
   modelChoiceModule,
 ];

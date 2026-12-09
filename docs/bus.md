@@ -263,6 +263,16 @@ reopened panel's history carries no cost. `metered` is read from the auth status
 `init_response`, `update_state` and `login_response` carry. The pure half is
 `plugin-api/src/cost.ts`.
 
+**Prompt cache** (`ctx.onPromptCache`). When the panel's session's prompt cache lapses, by the
+panel's own rule (D152). The service follows the channel the way the cost service does, and folds
+the main conversation's records: each reply's `usage.cache_creation` sets the lifetime, the latest
+`user` record before it is when the request went out, and a compaction leaves it cold until the
+next reply. A live record is received at its envelope's `hostForwardedAt`, or at `Date.now()` where
+the extension does not stamp one. A `get_session_response` replaces the state with its records',
+each at its own `timestamp`, and a fresh launch after another conversation starts from nothing.
+`expiresAt` is a time, so the service publishes on records alone and the plugin keeps the clock.
+The pure half is `plugin-api/src/cache.ts`.
+
 **Limits** (`ctx.onUsageLimits`). How much of the plan's five-hour and weekly windows is used
 (D129), as the newest reading any panel on the machine has for the account (D147). Three sources:
 

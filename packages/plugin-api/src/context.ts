@@ -12,6 +12,7 @@
  */
 import type { AnchorName, Surface } from "./anchors.ts";
 import type { CheckVerdict } from "./checks.ts";
+import type { PromptCache } from "./cache.ts";
 import type { SessionCost } from "./cost.ts";
 import type { MessageType, ModuleClasses, ModuleId, OutboundFields } from "./identifiers.ts";
 import type { UsageLimits } from "./limits.ts";
@@ -268,6 +269,13 @@ export interface PluginContext {
    * every panel sees the same. Host-derived (D129). Requires `uses.limits`.
    */
   onUsageLimits: (handler: (limits: UsageLimits) => void) => Teardown;
+
+  /**
+   * When the panel's session's prompt cache lapses, by the panel's own rule: called at once and
+   * again on every change, which is a reply or a compaction, never the passing of time. Comparing
+   * `expiresAt` with the clock is the caller's. Host-derived (D152). Requires `uses.promptCache`.
+   */
+  onPromptCache: (handler: (cache: PromptCache) => void) => Teardown;
 
   /**
    * Which models this install offers and which one is live: called at once and again on every

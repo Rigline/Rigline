@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/@rigline/plugin-api/schema/manifest.json",
+  "api": 1,
+  "name": "cache-clock",
+  "description": "Minutes until the session's prompt cache lapses, as a clock in the composer footer that turns red once it has. Claude Code's own cache indicator is hidden while this one is shown.",
+  "entry": "dist/index.js",
+  "surfaces": ["editor", "sidebar"],
+  "uses": {
+    "promptCache": true,
+    "style": true,
+    "optional": {
+      "anchors": ["cacheIndicator"]
+    }
+  },
+  "elements": {
+    "clock": {
+      "title": "Prompt cache",
+      "placements": [{ "anchor": "footerSpacer", "at": "before" }, "rigRow"],
+      "default": { "anchor": "footerSpacer", "at": "before" }
+    }
+  }
+}

@@ -19,6 +19,16 @@ export {
   undeclaredUse,
   unusedDeclaration,
 } from "./capabilities/index.ts";
+export type { CacheReading, CacheState } from "./cache.ts";
+export {
+  cacheReading,
+  cacheStateAt,
+  EMPTY_CACHE_STATE,
+  foldCache,
+  loadedCacheReadings,
+  promptCacheOf,
+  UNKNOWN_CACHE,
+} from "./cache.ts";
 export type { CostReading } from "./cost.ts";
 export { AUTH_TYPES, authStatusOf, costReading, meteredOf, UNKNOWN_COST } from "./cost.ts";
 export type { Attachable, EditorAttach, EditorContextState, EditorSettings } from "./editor.ts";

@@ -19,6 +19,7 @@ import type {
 } from "@rigline/plugin-api/internal";
 import type { AttachService } from "./attach.ts";
 import type { Bus, Diagnostics, ReactBridge } from "./bridge.ts";
+import type { CacheService } from "./cache.ts";
 import type { Check, CheckService } from "./checks.ts";
 import type { ContextService } from "./context.ts";
 import type { CostService } from "./cost.ts";
@@ -57,6 +58,7 @@ export interface Kernel {
   readonly context: ContextService;
   readonly cost: CostService;
   readonly limits: LimitsService;
+  readonly promptCache: CacheService;
   readonly models: ModelsService;
   readonly gate: GateService;
   readonly attach: AttachService;

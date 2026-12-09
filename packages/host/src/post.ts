@@ -43,6 +43,7 @@ import { createBroadcast } from "./kernel/broadcast.ts";
 import { createCheckService, HOST, kernelChecks } from "./kernel/checks.ts";
 import { createContextService } from "./kernel/context.ts";
 import { installAttach } from "./kernel/attach.ts";
+import { createCacheService } from "./kernel/cache.ts";
 import { createCostService } from "./kernel/cost.ts";
 import { installGate } from "./kernel/gate.ts";
 import { createLayoutEditor } from "./kernel/layout.ts";
@@ -598,6 +599,7 @@ async function main(): Promise<void> {
     context: createContextService(bus, tables),
     cost: createCostService(bus),
     limits: createLimitsService(bus, peers),
+    promptCache: createCacheService(bus),
     models,
     gate,
     attach,

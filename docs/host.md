@@ -404,6 +404,7 @@ not going to install it anyway.
 | `context` | `true` | `onContextUsage(handler)` | `io_message` |
 | `cost` | `true` | `onSessionCost(handler)` | `io_message` |
 | `limits` | `true` | `onUsageLimits(handler)` | `panel_usage_update` |
+| `promptCache` | `true` | `onPromptCache(handler)` | `io_message`, `get_session_response` |
 
 `decorateTranscript` registers nothing on a surface where `transcriptRow` is measured as not
 rendering, the same reading `watch` makes of its own anchor (D68). Not merely tidy: the sweep runs on

@@ -43,6 +43,8 @@ export interface Declarations {
   readonly cost: boolean;
   /** Whether the plugin follows the plan's usage limits through `ctx.onUsageLimits()`. */
   readonly limits: boolean;
+  /** Whether the plugin follows when the prompt cache lapses through `ctx.onPromptCache()`. */
+  readonly promptCache: boolean;
   /** Whether the plugin follows which models this install offers through `ctx.onModelState()`. */
   readonly models: boolean;
   /** Whether the plugin changes the model or effort through `ctx.applyChoice()`. */
@@ -111,7 +113,15 @@ export function booleanShape(value: unknown): string | null {
  */
 export function switchContract<
   K extends
-    "tools" | "session" | "transcript" | "context" | "cost" | "limits" | "models" | "modelChoice",
+    | "tools"
+    | "session"
+    | "transcript"
+    | "context"
+    | "cost"
+    | "limits"
+    | "promptCache"
+    | "models"
+    | "modelChoice",
 >(spec: {
   readonly key: K;
   readonly grants: readonly string[];

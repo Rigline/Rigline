@@ -178,8 +178,12 @@ describe("corpus", () => {
     describe(`${version}`, () => {
       it.skipIf(missing(version))("resolves every curated anchor, with none ambiguous", () => {
         const resolved = resolveAnchors(harvestClasses(corpusBundles(version).webview));
-        // The selection chip arrived in 2.1.269.
-        expect(resolved.missing).toEqual(version === "2.1.268" ? ["selectionChip"] : []);
+        // The selection chip arrived in 2.1.269, the cache indicator in 2.1.278.
+        const before278 = ["2.1.268", "2.1.269", "2.1.270"].includes(version);
+        expect(resolved.missing).toEqual([
+          ...(version === "2.1.268" ? ["selectionChip"] : []),
+          ...(before278 ? ["cacheIndicator"] : []),
+        ]);
         expect(resolved.ambiguous).toEqual([]);
         expect(resolved.unverified).toEqual([]);
       });

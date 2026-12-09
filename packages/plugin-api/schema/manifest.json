@@ -62,6 +62,7 @@
               "footerSpacer",
               "selectionChip",
               "selectionDivider",
+              "cacheIndicator",
               "composer",
               "composerBox",
               "transcriptRow",
@@ -154,6 +155,10 @@
           "type": "boolean",
           "description": "follows how much of the plan's usage limits is used"
         },
+        "promptCache": {
+          "type": "boolean",
+          "description": "follows when the session's prompt cache lapses"
+        },
         "models": {
           "type": "boolean",
           "description": "reads which models this install offers, and which model and effort are live"
@@ -178,6 +183,7 @@
                   "footerSpacer",
                   "selectionChip",
                   "selectionDivider",
+                  "cacheIndicator",
                   "composer",
                   "composerBox",
                   "transcriptRow",
@@ -269,6 +275,10 @@
             "limits": {
               "type": "boolean",
               "description": "follows how much of the plan's usage limits is used"
+            },
+            "promptCache": {
+              "type": "boolean",
+              "description": "follows when the session's prompt cache lapses"
             },
             "models": {
               "type": "boolean",
@@ -367,6 +377,7 @@
         "footerSpacer",
         "selectionChip",
         "selectionDivider",
+        "cacheIndicator",
         "composer",
         "composerBox",
         "transcriptRow",

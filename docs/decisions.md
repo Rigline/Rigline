@@ -4454,3 +4454,46 @@ error naming the post's type, and nothing is tapped. A post put together wrong i
 than dropped, and the error is how a new framing shows in a report — this one cost every reopened
 session its times for a version with nothing anywhere saying why. Evidence and the threshold are in
 [research/framed-posts.md](research/framed-posts.md).
+
+**D152. When the prompt cache lapses, as a host service, and a clock that stands in for Claude
+Code's own (2026-12-09, Leo).** From 2.1.340 the panel's new look draws its prompt-cache indicator
+only once the cache is cold, and puts a warm cache's minutes left on the model pill's tooltip, so
+telling ten minutes left from fifty takes a hover. `uses.promptCache` grants `ctx.onPromptCache`,
+handing `{ expiresAt, ttl, compacted }`, and the bundled `cache-clock` draws it as a clock with the
+minutes left, red once the cache has lapsed. The reads are
+[research/prompt-cache.md](research/prompt-cache.md).
+
+- **Derived from the records, by the panel's own rule**, not read off the panel. Its figure is an
+  English tooltip that exists only while warm, and the records carry everything it is computed
+  from: the API's `usage`, which works on every version Rigline supports, including those from
+  before the indicator. A wrong anchor or lifetime would be a plausible figure, which is P5's case
+  for the host, as D121 was for context.
+- **The rule** is the panel's: the lifetime from the reply's `cache_creation`, the anchor at the
+  request, the main conversation's records only, a compaction cold until the next reply. Live
+  records are received at the envelope's `hostForwardedAt`, never at the tap, since the replay
+  buffer hands early records to a late tap; before 2.1.300, which has no stamp, at `Date.now()`, as
+  the panel times them.
+- **A session load replaces what is held.** The panel loads only its own session, and the
+  transcript on disk is the whole account of it, so a reload or a reopened session starts at the
+  right minute. A launch starts from nothing only when it is fresh and follows another conversation;
+  a page's first channel is the session it loaded, whichever arrives first.
+- **The service publishes on a reply or a compaction, never on a timer.** Whether `expiresAt` has
+  passed is the plugin's comparison with the clock, so nothing ticks in the host.
+
+**Claude Code's indicator is hidden while ours is on the page (Leo).** Kept red, ours would sit
+beside the panel's own red clock for as long as the cache is cold, which D130's width rule forbids.
+So `cache-clock` hides the panel's indicator by the anchor `cacheIndicator`, with one rule keyed to
+its own element being in the document: `body:has(.rigline-cache-clock)`. Every way ours is absent,
+placed `off`, the plugin disabled, or the element failing, brings the panel's back with no code
+deciding it, as the editor hold hides the selection chip (D150). The anchor is optional, so the
+plugin loads on a version without the indicator and hides nothing there.
+
+Not built, each a gap a person may see and none moving the figure in an ordinary local window:
+
+- **In doubt.** The panel withholds its warm figure after a model, effort or thinking change, since
+  the next request may not read the cache. The cache still lapses when the clock says; reading those
+  changes would need taps on several outbound requests.
+- **A remote window's clock.** `hostForwardedAt` is the remote host's clock there, which the panel
+  corrects for and this does not, so any skew between the machines shows in the figure.
+- **Side questions** re-anchor the panel's clock while warm and not this one, which can go red early
+  after one.

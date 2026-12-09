@@ -88,7 +88,7 @@ each host patch is carried into `registry.js` rather than derived: nothing in a 
 | `packages/create-plugin` | `create-rigline-plugin` | The scaffold, as real files under `template/`. |
 | `packages/vscode` | `@rigline/vscode` (private) | The companion extension: a second retrieval layer that acquires the engine and spawns it when an extension update lands (D80), and answers the panel's Save. Required: every injection a person runs puts it into each profile with Claude Code (D143). Built to `rigline.vsix`. |
 | `packages/harness` | (private) | Playwright over the real bundle. See [verification.md](verification.md). |
-| `plugins/*` | first-party plugins | `session-id`, `worktree`, `time-marks`, `context-meter`, `usage-meter`, `model-favourites`, `probe`. |
+| `plugins/*` | first-party plugins | `session-id`, `worktree`, `time-marks`, `context-meter`, `usage-meter`, `cache-clock`, `model-favourites`, `probe`. |
 
 **Core carries the assets, in `dist/bundled/`** (D71): `pre.js`, `post.js`, `runtime/`, and each
 first-party plugin's `rigline.json` and built entry. `@rigline/host` is private and `plugins/*` are not

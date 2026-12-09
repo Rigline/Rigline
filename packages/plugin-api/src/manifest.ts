@@ -82,6 +82,7 @@ export interface DeclaredUses {
   readonly context?: boolean;
   readonly cost?: boolean;
   readonly limits?: boolean;
+  readonly promptCache?: boolean;
 }
 
 export const SURFACES: readonly Surface[] = ["editor", "sidebar", "sessionList"];
@@ -114,6 +115,7 @@ export const EMPTY_DECLARATIONS: Declarations = Object.freeze({
   context: false,
   cost: false,
   limits: false,
+  promptCache: false,
   models: false,
   modelChoice: false,
 });

@@ -49,6 +49,7 @@ describe("the discovery roots core owns", () => {
       expect(existsSync(join(bundled, file))).toBe(true);
     }
     for (const name of [
+      "cache-clock",
       "context-meter",
       "model-favourites",
       "probe",

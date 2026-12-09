@@ -20,6 +20,7 @@ import {
   mountsInPlaceVerdict,
   pluginStatusVerdict,
   preHookOrderVerdict,
+  promptCacheVerdict,
   reactVerdict,
   sessionCostVerdict,
   sessionIdVerdict,
@@ -422,6 +423,33 @@ describe("sessionCostVerdict", () => {
     );
     expect(sessionCostVerdict(true, { usd: 0.5, metered: null }, { results: 1 }).detail).toContain(
       "billing not known",
+    );
+  });
+});
+
+describe("promptCacheVerdict", () => {
+  const NOW = 1_800_000_000_000;
+  const stats = { replies: 3, loads: 1 };
+
+  it("is n/a until a reply that cached, and where nothing here follows the cache", () => {
+    const unknown = { expiresAt: null, ttl: null, compacted: false };
+    expect(promptCacheVerdict(false, unknown, stats, NOW).detail).toContain("no plugin here");
+    expect(promptCacheVerdict(true, unknown, stats, NOW)).toEqual({
+      verdict: "n/a",
+      detail: "no reply that cached yet; 3 live replies, 1 load",
+    });
+  });
+
+  it("passes with the lifetime and what is left of it, or that it has lapsed", () => {
+    const warm = { expiresAt: NOW + 41 * 60_000 + 1, ttl: "1h", compacted: false };
+    expect(promptCacheVerdict(true, warm, stats, NOW)).toEqual({
+      verdict: "pass",
+      detail: "1h cache, 42m left; 3 live replies, 1 load",
+    });
+    const lapsed = { ...warm, expiresAt: NOW - 1 };
+    expect(promptCacheVerdict(true, lapsed, stats, NOW).detail).toContain("lapsed");
+    expect(promptCacheVerdict(true, { ...warm, compacted: true }, stats, NOW).detail).toBe(
+      "compacted; 3 live replies, 1 load",
     );
   });
 });

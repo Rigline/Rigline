@@ -156,6 +156,19 @@ export const ANCHORS = {
     surfaces: ["editor", "sidebar"],
     when: "Whenever selectionChip renders.",
   },
+  cacheIndicator: {
+    module: "a_iRsA",
+    local: "host",
+    kind: "singleton",
+    knownSites: {
+      count: 2,
+      why: "2.1.336 draws the wrapper in two components, the new look's bare warm icon and the full indicator: one control in two states, never both at once",
+    },
+    description:
+      "Claude Code's prompt-cache indicator in the composer footer: a clock, with the minutes left while the cache is warm, red once it is cold, and its tooltip. This is the wrapper holding both. cache-clock hides it while its own clock is on the page.",
+    surfaces: ["editor", "sidebar"],
+    when: "In the new look, only once the cache is cold; in the old look, whenever the panel knows the cache's lifetime. From 2.1.278.",
+  },
   composer: {
     module: "07S1Yg",
     local: "inputContainer",

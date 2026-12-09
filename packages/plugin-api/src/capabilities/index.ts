@@ -15,6 +15,7 @@ import {
   modelChoiceContract,
   modelsContract,
   mountContract,
+  promptCacheContract,
   sessionContract,
   settingsTabContract,
   styleContract,
@@ -38,6 +39,7 @@ export const CONTRACTS: readonly CapabilityContract[] = [
   contextContract,
   costContract,
   limitsContract,
+  promptCacheContract,
   modelsContract,
   modelChoiceContract,
   // Each contract is typed to its own key; the registry erases that once, here, and every walk

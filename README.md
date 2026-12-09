@@ -38,6 +38,8 @@ These plugins come with Rigline, switched on:
   the auto-compact window it is measured against.
 - **[usage-meter](plugins/usage-meter/README.md)**: what the session has cost, and your plan's
   five-hour and weekly limits, coloured by where each is heading at this pace.
+- **[cache-clock](plugins/cache-clock/README.md)**: the minutes until the session's prompt cache
+  lapses, red once it has, in place of Claude Code's own indicator.
 - **[model-favourites](plugins/model-favourites/README.md)**: your usual model-and-effort
   combinations as one pill, a click each.
 - **[time-marks](plugins/time-marks/README.md)**: the clock time on every tool call and thinking

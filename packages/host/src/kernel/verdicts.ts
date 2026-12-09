@@ -423,6 +423,28 @@ export function sessionCostVerdict(
   return { verdict: "pass", detail: `$${cost.usd.toFixed(2)} from ${results}, ${billing}` };
 }
 
+/** A reply has said when the prompt cache lapses, once some plugin here follows it. */
+export function promptCacheVerdict(
+  used: boolean,
+  cache: {
+    readonly expiresAt: number | null;
+    readonly ttl: string | null;
+    readonly compacted: boolean;
+  },
+  stats: { readonly replies: number; readonly loads: number },
+  now: number,
+): CheckVerdict {
+  if (!used) return { verdict: "n/a", detail: "no plugin here follows the prompt cache" };
+  const from = `${stats.replies} live repl${stats.replies === 1 ? "y" : "ies"}, ${stats.loads} load${stats.loads === 1 ? "" : "s"}`;
+  if (cache.compacted) return { verdict: "pass", detail: `compacted; ${from}` };
+  if (cache.expiresAt === null) {
+    return { verdict: "n/a", detail: `no reply that cached yet; ${from}` };
+  }
+  const left = Math.ceil((cache.expiresAt - now) / 60_000);
+  const state = left > 0 ? `${left}m left` : "lapsed";
+  return { verdict: "pass", detail: `${cache.ttl ?? "?"} cache, ${state}; ${from}` };
+}
+
 /** A usage window has arrived, once some plugin here follows the plan's limits. */
 export function usageLimitsVerdict(
   used: boolean,

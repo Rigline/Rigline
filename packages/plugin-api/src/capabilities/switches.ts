@@ -99,6 +99,15 @@ export const costContract = switchContract({
   summary: "follows what the session has cost, as Claude Code estimates it",
 });
 
+/** When the prompt cache lapses, by the panel's own rule, from the stream and the loaded history (D152). */
+export const promptCacheContract = switchContract({
+  key: "promptCache",
+  grants: ["onPromptCache"],
+  messages: ["io_message", "get_session_response"],
+  anchors: [],
+  summary: "follows when the session's prompt cache lapses",
+});
+
 /** The plan's usage windows, as the extension pushes them to every panel (D129). */
 export const limitsContract = switchContract({
   key: "limits",

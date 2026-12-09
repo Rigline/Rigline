@@ -21,4 +21,5 @@ layout:
     - worktree/short-name
     - worktree/full-name
   before footerSpacer:
+    - cache-clock/clock
     - context-meter/percent
