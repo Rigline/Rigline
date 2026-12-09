@@ -4436,3 +4436,18 @@ Rejected:
   holding the state covers every path to `send`.
 - Tapping `io_message` for the reset. It would clone every streamed record for one bit the session
   already holds, and need a channel-to-session map the session makes unnecessary.
+
+**D151. A post that arrives in frames is joined by the app's own rule, and one the host cannot join
+is an error with nothing tapped (2026-12-09).** From 2.1.340 the extension host sends a post it
+estimates at 128 KiB or more as `parts`, a list of UTF-8 JSON frames, in place of `message`: a
+session load is its envelope and then its messages in slices, anything else one frame. The pre
+hook's listener joins them before anything reads the post, by the rule the app's own listener
+applies, so every tap and every ask sees the post it would have seen whole. The frames are read and
+never consumed, because the app's listener runs next and joins them by taking them off the same
+array.
+
+A frame that will not decode, and a post in several frames that is not a session load, are a host
+error naming the post's type, and nothing is tapped. A post put together wrong is worse handed on
+than dropped, and the error is how a new framing shows in a report — this one cost every reopened
+session its times for a version with nothing anywhere saying why. Evidence and the threshold are in
+[research/framed-posts.md](research/framed-posts.md).

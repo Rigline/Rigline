@@ -28,6 +28,10 @@ it needs, its entry says so.
 
 ### Fixed
 
+- On Claude Code 2.1.340, a reopened session's messages have their times again, so `time-marks`
+  marks them and *Diagnostics* no longer fails *transcript: rows identified and timed*. Claude Code
+  now sends a large message in pieces, and Rigline missed every one of them, a long tool result or
+  session list included.
 - With `model.requireChoice` on, *Diagnostics* in the session list no longer fails *mount: watches
   have found their element*. The session list has no composer, so there is nothing there to ask
   before sending, and the model gate's own line says so.

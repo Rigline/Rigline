@@ -1017,13 +1017,48 @@ try {
     bridge.diagnostics.acquireWrapped = true;
   }
 
+  /**
+   * A post the extension sent as `parts`, put back together by the app's own rule, or undefined.
+   * Read by index and never shifted: the app's listener runs after this one and reassembles from
+   * the same array (D151).
+   */
+  type Framed = { type?: unknown; response?: { type?: unknown; messages?: unknown } } | null;
+  function reassemble(parts: unknown): unknown {
+    if (!Array.isArray(parts) || parts.length === 0) return undefined;
+    let outer: Framed = null;
+    try {
+      const decoder = new TextDecoder();
+      const frame = (index: number): unknown =>
+        JSON.parse(decoder.decode(parts[index] as Uint8Array));
+      outer = frame(0) as Framed;
+      const response = outer?.type === "response" ? outer.response : undefined;
+      if (response?.type === "get_session_response") {
+        const messages: unknown[] = [];
+        for (let i = 1; i < parts.length; i++) {
+          const slice = frame(i);
+          if (!Array.isArray(slice)) throw new Error(`frame ${i} is not a list of messages`);
+          for (const entry of slice as unknown[]) messages.push(entry);
+        }
+        response.messages = messages;
+      } else if (parts.length > 1) {
+        throw new Error(`${parts.length} frames and no rule to join them`);
+      }
+      return outer;
+    } catch (e) {
+      const type = typeof outer?.type === "string" ? outer.type : "?";
+      bridge.diagnostics.errors.push(`parts:${type}:${e instanceof Error ? e.message : String(e)}`);
+      return undefined;
+    }
+  }
+
   globalThis.addEventListener("message", (event) => {
-    const data = event.data as { type?: unknown; message?: unknown } | null;
+    const data = event.data as { type?: unknown; message?: unknown; parts?: unknown } | null;
     if (data?.type !== "from-extension") return;
     bridge.diagnostics.inboundCount++;
     meter("inbound");
+    const message = data.parts === undefined ? data.message : reassemble(data.parts);
     // The reply to an ask is the host's alone (D120). The app still receives it, and drops it.
-    const reply = data.message as {
+    const reply = message as {
       type?: unknown;
       requestId?: unknown;
       response?: unknown;
@@ -1036,7 +1071,7 @@ try {
       settle(reply?.response ?? null);
       return;
     }
-    tap(data.message);
+    tap(message);
   });
 } catch {
   // Unreachable today, and kept so that the guarantee above is structural rather than a comment.

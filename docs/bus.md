@@ -22,6 +22,13 @@ Inbound, one listener enqueues everything onto `this.fromHost` and a `for await`
 it; inbound *requests* from the host go through a second dispatch method. Those four sites are the
 whole protocol, and they are where it is harvested from.
 
+**From 2.1.340 a large inbound post arrives in frames.** At 128 KiB or more the extension host posts
+`{type:"from-extension", parts}` in place of `message`: UTF-8 JSON frames, a session load split
+into its envelope and slices of its messages, anything else one frame. The pre hook joins them by
+the app's own rule before any tap or ask reads the post, and leaves the frames for the app, whose
+listener consumes them next. A framing it has no rule for is a host error, and nothing is tapped
+(D151; [research/framed-posts.md](research/framed-posts.md)).
+
 `request` and `response` are envelopes, not message types. A plugin may tap either, and sees every
 request or every reply crossing the bus; what it may never touch is `channelId` or `requestId`,
 which are correlation state — the fields layer has no entry for an envelope, so neither has any

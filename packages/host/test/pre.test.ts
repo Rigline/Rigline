@@ -83,7 +83,9 @@ interface Harness {
   sent: unknown[];
   /** Deliver an inbound message the way the webview's own listener would see it. */
   receive(message: unknown): void;
-  /** What a listener registered after pre.js — as the app's is — sees. */
+  /** Deliver one posted in frames, as the extension posts a large one (D151). */
+  receiveParts(parts: Uint8Array[]): void;
+  /** What a listener registered after pre.js — as the app's is — sees: a copy of any frames. */
   appReceived: unknown[];
 }
 
@@ -162,8 +164,10 @@ async function boot(existingHook?: DevtoolsHook): Promise<Harness> {
   // Registered after pre.js, exactly as the app's own listener is: pre.js runs from a static
   // import at the head of the bundle, so its listener is always first in line.
   const appListener: MessageListener = (event) => {
-    const data = event.data as { type?: unknown; message?: unknown } | null;
-    if (data && data.type === "from-extension") appReceived.push(data.message);
+    const data = event.data as { type?: unknown; message?: unknown; parts?: unknown[] } | null;
+    if (data && data.type === "from-extension") {
+      appReceived.push(data.parts === undefined ? data.message : [...data.parts]);
+    }
   };
   (g.addEventListener as (type: string, listener: MessageListener) => void)("message", appListener);
 
@@ -178,7 +182,28 @@ async function boot(existingHook?: DevtoolsHook): Promise<Harness> {
     receive(message: unknown) {
       for (const listener of listeners) listener({ data: { type: "from-extension", message } });
     },
+    receiveParts(parts: Uint8Array[]) {
+      const data = { type: "from-extension", parts };
+      for (const listener of listeners) listener({ data });
+    },
   };
+}
+
+const encode = (value: unknown): Uint8Array => new TextEncoder().encode(JSON.stringify(value));
+
+/** The frames 2.1.340's extension host posts for `message`, slices made small to be several. */
+function framesOf(message: {
+  type: string;
+  requestId?: string;
+  response?: Record<string, unknown>;
+}): Uint8Array[] {
+  if (message.type !== "response" || message.response?.type !== "get_session_response") {
+    return [encode(message)];
+  }
+  const { messages, ...rest } = message.response as { messages: unknown[] };
+  const frames = [encode({ ...message, response: rest })];
+  for (let i = 0; i < messages.length; i += 2) frames.push(encode(messages.slice(i, i + 2)));
+  return frames;
 }
 
 /** The canonical outbound "request" envelope shape. */
@@ -373,6 +398,88 @@ describe("envelope unwrapping", () => {
 
     expect(wrappedSeen).toHaveLength(1);
     expect(innerSeen).toHaveLength(0);
+  });
+});
+
+describe("a post in frames (D151)", () => {
+  const records = [1, 2, 3, 4, 5].map((n) => ({ type: "user", uuid: `u${n}`, timestamp: n }));
+  const session = {
+    type: "response",
+    requestId: "q1",
+    response: { type: "get_session_response", messages: records, skippedBranch: "b" },
+  };
+
+  it("joins a session response's frames for its taps, as the app does", async () => {
+    const h = await boot();
+    const outer: unknown[] = [];
+    const inner: unknown[] = [];
+    h.bridge.bus.on("response", (payload) => outer.push(payload));
+    h.bridge.bus.on("get_session_response", (payload) => inner.push(payload));
+
+    h.receiveParts(framesOf(session));
+
+    expect(outer).toEqual([session]);
+    expect(inner).toEqual([session.response]);
+  });
+
+  it("reads a one-frame post of any other type whole", async () => {
+    const h = await boot();
+    const seen: unknown[] = [];
+    h.bridge.bus.on("io_message", (payload) => seen.push(payload));
+    const relay = { type: "io_message", channelId: "c", message: records[0] };
+
+    h.receiveParts(framesOf(relay));
+
+    expect(seen).toEqual([relay]);
+  });
+
+  it("leaves every frame for the app's listener, which reads them after", async () => {
+    const h = await boot();
+    h.bridge.bus.on("get_session_response", () => {});
+    const parts = framesOf(session);
+    const before = [...parts];
+
+    h.receiveParts(parts);
+
+    expect(h.appReceived).toEqual([before]);
+    expect(parts).toEqual(before);
+  });
+
+  it("settles an ask whose reply came in frames", async () => {
+    const h = await boot();
+    const answer = h.bridge.bus.ask("ch-1", "get_session");
+    await Promise.resolve();
+    const { requestId } = h.sent[0] as { requestId: string };
+
+    h.receiveParts(framesOf({ ...session, requestId }));
+
+    expect(await answer).toEqual(session.response);
+  });
+
+  it("taps nothing and records an error for frames it has no rule to join", async () => {
+    const h = await boot();
+    const seen: unknown[] = [];
+    h.bridge.bus.on("io_message", (payload) => seen.push(payload));
+
+    h.receiveParts([encode({ type: "io_message" }), encode([records[0]])]);
+
+    expect(seen).toHaveLength(0);
+    expect(h.bridge.diagnostics.errors).toEqual([
+      "parts:io_message:2 frames and no rule to join them",
+    ]);
+  });
+
+  it("taps nothing and records an error for a frame that will not decode", async () => {
+    const h = await boot();
+    const seen: unknown[] = [];
+    h.bridge.bus.on("response", (payload) => seen.push(payload));
+    const [envelope] = framesOf(session);
+
+    h.receiveParts([envelope as Uint8Array, new TextEncoder().encode("[{")]);
+
+    expect(seen).toHaveLength(0);
+    expect(h.bridge.diagnostics.errors).toHaveLength(1);
+    expect(h.bridge.diagnostics.errors[0]).toMatch(/^parts:response:/);
   });
 });
 
