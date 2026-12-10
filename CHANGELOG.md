@@ -15,11 +15,13 @@ it needs, its entry says so.
 ### Added
 
 - `cache-clock`, a bundled plugin: the minutes until the session's prompt cache lapses, as a clock
-  in the composer footer that turns red once it has. From Claude Code 2.1.340 the panel's own
-  indicator shows only once the cache is cold; while the clock is shown, that indicator is hidden,
-  and switching the clock off brings it back.
-- Plugins can follow when the prompt cache lapses, with `uses.promptCache` and
-  `ctx.onPromptCache`.
+  in the composer footer. It turns red once your next message would miss the cache: when it has
+  lapsed, after a compaction, or while the model, effort, thinking level or fast mode differs from
+  what the cache was written with, and counts down again if you switch back. From Claude Code
+  2.1.340 the panel's own indicator shows only once the cache is cold; while the clock is shown,
+  that indicator is hidden, and switching the clock off brings it back.
+- Plugins can follow when the prompt cache lapses, as Claude Code's own panel reckons it, and which
+  settings have moved since it was written, with `uses.promptCache` and `ctx.onPromptCache`.
 - An anchor, `cacheIndicator`, for Claude Code's prompt-cache indicator.
 
 ### Fixed

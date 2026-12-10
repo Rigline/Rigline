@@ -118,7 +118,7 @@ export function sessionOf(fiber: FiberLike | null): PanelSession | null {
   return findSession(fiber, sessionOfProps);
 }
 
-function configOf(session: PanelSession): ClaudeConfig | undefined {
+export function configOf(session: PanelSession): ClaudeConfig | undefined {
   const signal = isSignal(session.drawnClaudeConfig)
     ? session.drawnClaudeConfig
     : session.claudeConfig;

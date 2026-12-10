@@ -1,9 +1,11 @@
 /**
- * Minutes until the session's prompt cache lapses: a clock in the composer footer, red once it has.
- * The figures are the host's (D152); this draws them, and hides Claude Code's own indicator while
- * this one is on the page.
+ * Minutes until the session's prompt cache lapses: a clock in the composer footer, red once it has,
+ * or once a setting has moved so that the next request will not read it. The figures are the
+ * host's (D152); this draws them, and hides Claude Code's own indicator while this one is on the
+ * page.
  */
 import {
+  type CacheSetting,
   definePlugin,
   type PluginContext,
   type PromptCache,
@@ -20,14 +22,23 @@ const CLOCK_CLASS = "rigline-cache-clock";
 
 const EXPIRED_COLOUR = "var(--app-error-foreground, var(--vscode-errorForeground, #f14c4c))";
 
-const UNKNOWN: PromptCache = { expiresAt: null, ttl: null, compacted: false };
+const UNKNOWN: PromptCache = { expiresAt: null, ttl: null, compacted: false, changed: [] };
 
-export type ClockState = "unknown" | "warm" | "cold";
+const SETTING_NAMES: Readonly<Record<CacheSetting, string>> = {
+  model: "model",
+  effort: "effort",
+  thinking: "thinking level",
+  fastMode: "fast mode",
+};
+
+/** `changed` is warm, but a setting has moved, so the next request will not read the cache. */
+export type ClockState = "unknown" | "warm" | "changed" | "cold";
 
 export function clockState(cache: PromptCache, now: number): ClockState {
   if (cache.compacted) return "cold";
   if (cache.expiresAt === null) return "unknown";
-  return cache.expiresAt > now ? "warm" : "cold";
+  if (cache.expiresAt <= now) return "cold";
+  return cache.changed.length > 0 ? "changed" : "warm";
 }
 
 /** Whole minutes left, rounded up as the panel rounds them, or null unless warm. */
@@ -44,16 +55,29 @@ function clockTime(at: number, now: number): string {
   return new Date(at).toLocaleString(undefined, options);
 }
 
+/** "Model", "Model and effort", "Model, effort and fast mode". */
+export function settingsChanged(changed: readonly CacheSetting[]): string {
+  const names = changed.map((s) => SETTING_NAMES[s]);
+  const listed =
+    names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  return listed.charAt(0).toUpperCase() + listed.slice(1);
+}
+
 export function tooltip(cache: PromptCache, now: number): string {
+  const state = clockState(cache, now);
   if (cache.compacted) return "Prompt cache: compacted, so the next message re-caches";
   if (cache.expiresAt === null) return "Prompt cache: no reading yet";
   const at = clockTime(cache.expiresAt, now);
-  return cache.expiresAt > now ? `Prompt cache expires at ${at}` : `Prompt cache expired at ${at}`;
+  if (state === "cold") return `Prompt cache expired at ${at}`;
+  if (state === "changed") {
+    return `${settingsChanged(cache.changed)} changed, so the next message re-caches\nSwitch back before ${at} to keep the cache`;
+  }
+  return `Prompt cache expires at ${at}`;
 }
 
 /** The milliseconds until the minute figure next changes, or null once nothing will. */
 export function nextChange(cache: PromptCache, now: number): number | null {
-  if (clockState(cache, now) !== "warm" || cache.expiresAt === null) return null;
+  if (cache.compacted || cache.expiresAt === null || cache.expiresAt <= now) return null;
   return (cache.expiresAt - now) % MINUTE || MINUTE;
 }
 
@@ -98,6 +122,8 @@ function Clock({ cache }: { readonly cache: Store<PromptCache> }): ReactNode {
   const now = useNow(current);
   const state = clockState(current, now);
   const minutes = minutesLeft(current, now);
+  // Changed reads as lapsed: either way the next message re-caches.
+  const red = state === "cold" || state === "changed";
   return (
     <Pill muted={state === "unknown"} title={tooltip(current, now)}>
       <span
@@ -106,11 +132,11 @@ function Clock({ cache }: { readonly cache: Store<PromptCache> }): ReactNode {
           display: "inline-flex",
           alignItems: "center",
           gap: "0.3em",
-          color: state === "cold" ? EXPIRED_COLOUR : undefined,
+          color: red ? EXPIRED_COLOUR : undefined,
         }}
       >
         <ClockIcon />
-        {state !== "cold" && (
+        {!red && (
           // Fixed width, so the footer re-measures only at expiry and back (D54).
           <span style={{ display: "inline-block", minWidth: "3ch", textAlign: "center" }}>
             {minutes === null ? "–" : `${minutes}m`}

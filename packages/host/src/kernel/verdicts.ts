@@ -430,19 +430,22 @@ export function promptCacheVerdict(
     readonly expiresAt: number | null;
     readonly ttl: string | null;
     readonly compacted: boolean;
+    readonly changed: readonly string[];
   },
-  stats: { readonly replies: number; readonly loads: number },
+  stats: { readonly sessions: number; readonly replies: number },
   now: number,
 ): CheckVerdict {
   if (!used) return { verdict: "n/a", detail: "no plugin here follows the prompt cache" };
-  const from = `${stats.replies} live repl${stats.replies === 1 ? "y" : "ies"}, ${stats.loads} load${stats.loads === 1 ? "" : "s"}`;
-  if (cache.compacted) return { verdict: "pass", detail: `compacted; ${from}` };
+  if (stats.sessions === 0) return { verdict: "n/a", detail: "the panel's session not found yet" };
+  const replies = `${stats.replies} repl${stats.replies === 1 ? "y" : "ies"}`;
+  const changed = cache.changed.length === 0 ? "" : `; ${cache.changed.join(", ")} changed`;
+  if (cache.compacted) return { verdict: "pass", detail: `compacted; ${replies}` };
   if (cache.expiresAt === null) {
-    return { verdict: "n/a", detail: `no reply that cached yet; ${from}` };
+    return { verdict: "n/a", detail: `no reply that cached yet; ${replies}` };
   }
   const left = Math.ceil((cache.expiresAt - now) / 60_000);
   const state = left > 0 ? `${left}m left` : "lapsed";
-  return { verdict: "pass", detail: `${cache.ttl ?? "?"} cache, ${state}; ${from}` };
+  return { verdict: "pass", detail: `${cache.ttl ?? "?"} cache, ${state}${changed}; ${replies}` };
 }
 
 /** A usage window has arrived, once some plugin here follows the plan's limits. */

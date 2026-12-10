@@ -1,7 +1,8 @@
 /**
- * cache-clock against the real bundle: a reply counting the clock down, a compaction turning it red
- * while Claude Code's own indicator, cold too, is hidden, that indicator back when ours is placed
- * off, and a saved session's history setting the clock when it opens (D152).
+ * cache-clock against the real bundle, reading the panel's own record: a reply counting the clock
+ * down, a compaction turning it red while Claude Code's own indicator, cold too, is hidden, that
+ * indicator back when ours is placed off, fast mode moving and moving back, and a saved session's
+ * history setting the clock when it opens (D152).
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -15,6 +16,15 @@ const PILL = '[data-rigline-element="cache-clock/clock"] .rigline-ui-pill';
 /** Claude Code's indicator, by the attribute it sets on itself; its wrapper is what is hidden. */
 const THEIRS = "[data-cache-window]";
 const SAVED_SESSION = "40000000-4000-4000-8000-400000000000";
+/** A finished turn, saying which fast mode the CLI is in, as the panel reads it off each `result`. */
+const result = (fastMode: string) => ({
+  type: "result",
+  subtype: "success",
+  total_cost_usd: 0.01,
+  modelUsage: { "claude-opus-5-5": { costUSD: 0.01, inputTokens: 3 } },
+  fast_mode_state: fastMode,
+});
+
 const BOUNDARY = {
   type: "system",
   subtype: "compact_boundary",
@@ -127,6 +137,29 @@ describe.skipIf(skip !== null)(
         const d = await booted.diagnostics();
         expect(d.plugins).toContainEqual({ name: "cache-clock", status: "loaded" });
         expect(d.errors).toEqual([]);
+        expect(booted.consoleErrors).toEqual([]);
+      } finally {
+        await booted.close();
+      }
+    }, 20000);
+
+    it("goes red while fast mode differs from the cache's, and counts down again on switching back", async () => {
+      const booted = await boot({ plugins: [plugin as FixturePlugin] });
+      const { page } = booted;
+      try {
+        await pushRecord(page, reply("msg_clock_1", 5000));
+        await waitForText(page, "60m");
+
+        await pushRecord(page, result("on"));
+        await waitForText(page, "");
+        const title = await page.evaluate(
+          (selector) => document.querySelector<HTMLElement>(selector)?.title ?? "",
+          PILL,
+        );
+        expect(title).toMatch(/^Fast mode changed, so the next message re-caches/);
+
+        await pushRecord(page, result("off"));
+        await waitForText(page, "60m");
         expect(booted.consoleErrors).toEqual([]);
       } finally {
         await booted.close();

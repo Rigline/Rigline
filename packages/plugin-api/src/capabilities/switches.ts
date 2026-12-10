@@ -99,12 +99,17 @@ export const costContract = switchContract({
   summary: "follows what the session has cost, as Claude Code estimates it",
 });
 
-/** When the prompt cache lapses, by the panel's own rule, from the stream and the loaded history (D152). */
+/**
+ * When the prompt cache lapses, read off the panel's own session above the footer spacer, and
+ * whether the settings have moved since (D152 as amended).
+ */
 export const promptCacheContract = switchContract({
   key: "promptCache",
   grants: ["onPromptCache"],
-  messages: ["io_message", "get_session_response"],
-  anchors: [],
+  messages: [],
+  anchors: ["footerSpacer"],
+  react: true,
+  panelSession: "promptCache",
   summary: "follows when the session's prompt cache lapses",
 });
 
@@ -127,7 +132,7 @@ export const modelsContract = switchContract({
   grants: ["onModelState"],
   messages: ["launch_claude", "set_model", "apply_settings"],
   anchors: [],
-  panelSession: true,
+  panelSession: "models",
   summary: "reads which models this install offers, and which model and effort are live",
 });
 
@@ -143,6 +148,6 @@ export const modelChoiceContract = switchContract({
   grants: ["applyChoice"],
   messages: [],
   anchors: [],
-  panelSession: true,
+  panelSession: "models",
   summary: "can change which model and effort Claude Code uses, when you click something",
 });

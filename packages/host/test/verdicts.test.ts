@@ -429,27 +429,35 @@ describe("sessionCostVerdict", () => {
 
 describe("promptCacheVerdict", () => {
   const NOW = 1_800_000_000_000;
-  const stats = { replies: 3, loads: 1 };
+  const stats = { sessions: 1, replies: 3 };
+  const unknown = { expiresAt: null, ttl: null, compacted: false, changed: [] };
 
-  it("is n/a until a reply that cached, and where nothing here follows the cache", () => {
-    const unknown = { expiresAt: null, ttl: null, compacted: false };
+  it("is n/a until a session and a reply that cached, and where nothing here follows it", () => {
     expect(promptCacheVerdict(false, unknown, stats, NOW).detail).toContain("no plugin here");
+    expect(promptCacheVerdict(true, unknown, { sessions: 0, replies: 0 }, NOW)).toEqual({
+      verdict: "n/a",
+      detail: "the panel's session not found yet",
+    });
     expect(promptCacheVerdict(true, unknown, stats, NOW)).toEqual({
       verdict: "n/a",
-      detail: "no reply that cached yet; 3 live replies, 1 load",
+      detail: "no reply that cached yet; 3 replies",
     });
   });
 
-  it("passes with the lifetime and what is left of it, or that it has lapsed", () => {
-    const warm = { expiresAt: NOW + 41 * 60_000 + 1, ttl: "1h", compacted: false };
+  it("passes with the lifetime, what is left of it, and any setting that moved", () => {
+    const warm = { ...unknown, expiresAt: NOW + 41 * 60_000 + 1, ttl: "1h" };
     expect(promptCacheVerdict(true, warm, stats, NOW)).toEqual({
       verdict: "pass",
-      detail: "1h cache, 42m left; 3 live replies, 1 load",
+      detail: "1h cache, 42m left; 3 replies",
     });
-    const lapsed = { ...warm, expiresAt: NOW - 1 };
-    expect(promptCacheVerdict(true, lapsed, stats, NOW).detail).toContain("lapsed");
+    expect(
+      promptCacheVerdict(true, { ...warm, changed: ["model", "effort"] }, stats, NOW).detail,
+    ).toBe("1h cache, 42m left; model, effort changed; 3 replies");
+    expect(promptCacheVerdict(true, { ...warm, expiresAt: NOW - 1 }, stats, NOW).detail).toContain(
+      "lapsed",
+    );
     expect(promptCacheVerdict(true, { ...warm, compacted: true }, stats, NOW).detail).toBe(
-      "compacted; 3 live replies, 1 load",
+      "compacted; 3 replies",
     );
   });
 });

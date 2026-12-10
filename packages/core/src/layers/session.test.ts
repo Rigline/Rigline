@@ -10,6 +10,7 @@ const SESSION_BODY = [
   "function dC0({session:$,mode:J,availablePermissionModes:Z,currentSelection:X}){}",
   "class vX{modelSelection=y1(void 0);effortLevel=y1(void 0);claudeConfig=u5(()=>{})",
   "selection=y1(void 0);dismissedSelection;lastSentSelection",
+  'promptCacheRecord=y1(void 0);fastModeState=y1("off");thinkingLevelOverride=y1()',
   "applySelectionUpdate($){this.dismissedSelection=void 0,this.selection.value=$}",
   "dismissSelection(){this.dismissedSelection=this.selection.value,this.selection.value=void 0}",
   "send(){this.lastSentSelection=q}",
@@ -37,6 +38,9 @@ describe("the host's own spelling", () => {
       "dismissedSelection",
       "applySelectionUpdate",
       "lastSentSelection",
+      "promptCacheRecord",
+      "fastModeState",
+      "thinkingLevelOverride",
     ]) {
       expect(post.includes(name), name).toBe(true);
     }
@@ -48,6 +52,7 @@ describe("harvestPanelSession", () => {
     it.skipIf(missing(version))(`finds the panel's session surface on ${version}`, () => {
       const gaps = harvestPanelSession(corpusBundles(version).webview).missing;
       expect(gaps.filter((gap) => gap.refuses.includes("models"))).toEqual([]);
+      expect(gaps.filter((gap) => gap.refuses.includes("promptCache"))).toEqual([]);
       const editor = gaps.filter((gap) => gap.refuses.includes("editorContext"));
       if (version.localeCompare(FIRST_DISMISSAL, "en", { numeric: true }) >= 0) {
         expect(editor).toEqual([]);
@@ -90,10 +95,22 @@ describe("harvestPanelSession", () => {
     });
   });
 
-  it("refuses both features where the footer hands over no session", () => {
+  it("names a cache member that has gone, refusing the prompt cache alone", () => {
+    expect(harvestPanelSession(SESSION_BODY.replace("fastModeState", "speedState"))).toEqual({
+      missing: [
+        {
+          needs: '"fastModeState="',
+          breaks: "a change of fast mode could not be seen",
+          refuses: ["promptCache"],
+        },
+      ],
+    });
+  });
+
+  it("refuses every feature where the footer hands over no session", () => {
     const elsewhere = SESSION_BODY.replace("availablePermissionModes", "permissionModes");
     expect(harvestPanelSession(elsewhere).missing.map((gap) => gap.refuses)).toEqual([
-      ["models", "editorContext"],
+      ["models", "editorContext", "promptCache"],
     ]);
   });
 

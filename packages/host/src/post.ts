@@ -599,7 +599,14 @@ async function main(): Promise<void> {
     context: createContextService(bus, tables),
     cost: createCostService(bus),
     limits: createLimitsService(bus, peers),
-    promptCache: createCacheService(bus),
+    promptCache: createCacheService({
+      react,
+      spacer: () => (spacer === null ? null : document.querySelector(spacer)),
+      fail: (reason) => {
+        diagnostics.errors.push(`prompt cache: ${reason}`);
+        console.error(`[rigline] prompt cache: ${reason}`);
+      },
+    }),
     models,
     gate,
     attach,

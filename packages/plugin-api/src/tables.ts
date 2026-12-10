@@ -59,8 +59,11 @@ export interface ReactGap {
   readonly breaks: string;
 }
 
-/** What rests on the panel's session: both model capabilities, and Rigline's editor context. */
-export type SessionFeature = "models" | "editorContext";
+/**
+ * What rests on the panel's session: both model capabilities, Rigline's editor context, and the
+ * prompt cache.
+ */
+export type SessionFeature = "models" | "editorContext" | "promptCache";
 
 /** A member the panel's session lacks, and the features that takes down. */
 export interface SessionGap extends ReactGap {

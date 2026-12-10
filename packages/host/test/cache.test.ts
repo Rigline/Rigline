@@ -1,168 +1,207 @@
 /**
- * The prompt-cache service against a fake bus: live readings on the followed channel, a session
- * load seeding it in either order against the launch, and when a launch starts it over (D152). The
- * reading rule itself is pinned in plugin-api's `cache.test.ts`.
+ * The prompt-cache service against a fake panel session: what it reads off the panel's own record,
+ * and when it calls a setting changed since the cache was written (D152 as amended). The harness
+ * reads the real record in the real bundle.
  */
-import type { PromptCache } from "@rigline/plugin-api";
+import type { FiberLike, PromptCache } from "@rigline/plugin-api/internal";
 import { describe, expect, it } from "vitest";
-import type { Bus } from "../src/kernel/bridge.ts";
 import { createCacheService } from "../src/kernel/cache.ts";
 
 const T0 = Date.parse("2026-12-09T10:00:00.000Z");
-const MIN = 60_000;
-const HOUR = 60 * MIN;
+const HOUR = 60 * 60_000;
 
-function fakeBus() {
-  const handlers = new Map<string, ((payload: unknown) => void)[]>();
-  const bus: Bus = {
-    on(type, handler) {
-      handlers.set(type, [...(handlers.get(type) ?? []), handler]);
-      return () => {};
-    },
-    sealBuffer() {},
-    rewriters: { add: () => () => {}, resend: () => false, outboundSeen: () => 0 },
-    ask: () => Promise.resolve(null),
-  };
-  const emit = (type: string, payload: unknown) => {
-    for (const handler of handlers.get(type) ?? []) handler(payload);
-  };
+/** A signal as the panel's library makes one: `subscribe` calls back at once and on every change. */
+function signal(initial: unknown) {
+  let value = initial;
+  const listeners = new Set<(value: unknown) => void>();
   return {
-    emit,
-    bus,
-    launch: (channelId: string, resume?: string) =>
-      emit("launch_claude", { type: "launch_claude", channelId, ...(resume ? { resume } : {}) }),
-    record: (message: unknown, hostForwardedAt: number, channelId = "ch-1") =>
-      emit("io_message", { type: "io_message", channelId, done: false, message, hostForwardedAt }),
-    load: (messages: unknown[]) =>
-      emit("get_session_response", { type: "get_session_response", messages }),
+    get value() {
+      return value;
+    },
+    set value(next: unknown) {
+      value = next;
+      for (const listener of [...listeners]) listener(next);
+    },
+    subscribe(fn: (value: unknown) => void) {
+      listeners.add(fn);
+      fn(value);
+      return () => void listeners.delete(fn);
+    },
   };
 }
 
-const reply = (id: string, write1h: number, extra: Record<string, unknown> = {}) => ({
-  type: "assistant",
-  message: {
-    id,
-    model: "claude-opus-5-5",
-    usage: {
-      input_tokens: 3,
-      cache_read_input_tokens: 0,
-      cache_creation_input_tokens: write1h,
-      cache_creation: { ephemeral_1h_input_tokens: write1h, ephemeral_5m_input_tokens: 0 },
-      output_tokens: 9,
-    },
+const MODELS = [
+  {
+    value: "opus",
+    resolvedModel: "claude-opus-5-5",
+    supportsEffort: true,
+    supportedEffortLevels: ["low", "high", "xhigh"],
   },
-  parent_tool_use_id: null,
-  ...extra,
-});
+  {
+    value: "sonnet",
+    resolvedModel: "claude-sonnet-5-5",
+    supportsEffort: true,
+    supportedEffortLevels: ["low", "high", "xhigh"],
+  },
+  { value: "haiku", resolvedModel: "claude-haiku-4-5", supportsEffort: false },
+  { value: "opus46", resolvedModel: "claude-opus-4-6", supportsEffort: true },
+  { value: "opus46[1m]", resolvedModel: "claude-opus-4-6", supportsEffort: true },
+];
 
-const stamped = (t: number) => ({ timestamp: new Date(t).toISOString() });
+function fakeSession() {
+  return {
+    modelSelection: signal("opus"),
+    effortLevel: signal("high"),
+    claudeConfig: signal({ models: MODELS }),
+    promptCacheRecord: signal(undefined),
+    fastModeState: signal("off"),
+    thinkingLevelOverride: signal(undefined),
+    setModel: async () => {},
+    setEffortLevel: async () => {},
+    setThinkingLevel: async () => {},
+  };
+}
 
-function follow(fake: ReturnType<typeof fakeBus>) {
-  const service = createCacheService(fake.bus);
+type Session = ReturnType<typeof fakeSession>;
+
+function follow(session: Session | null) {
+  let fiber: FiberLike | null =
+    session === null ? null : { memoizedProps: {}, return: { memoizedProps: { session } } };
+  const commits: (() => void)[] = [];
+  const service = createCacheService({
+    react: {
+      onCommit: (handler) => {
+        commits.push(handler);
+        return () => {};
+      },
+      fiberFor: () => fiber,
+    },
+    spacer: () => ({}) as Element,
+    fail: () => {},
+  });
   const seen: PromptCache[] = [];
   service.subscribe((cache) => seen.push(cache));
-  return { service, seen, last: () => seen.at(-1) };
+  return {
+    service,
+    last: () => seen.at(-1),
+    /** Let the panel's change settle, as the service waits for it to. */
+    settle: () => Promise.resolve(),
+    reopen(next: Session) {
+      fiber = { memoizedProps: {}, return: { memoizedProps: { session: next } } };
+      for (const commit of commits) commit();
+    },
+  };
 }
 
+const reply = (messageId: string, anchorAt = T0) => ({
+  messageId,
+  anchorAt,
+  ttl: "1h",
+  recacheTokens: 9000,
+});
+
 describe("the prompt-cache service", () => {
-  it("is unknown until a reply that cached, then lapses a lifetime after it", () => {
-    const fake = fakeBus();
-    const { service, last } = follow(fake);
-    expect(last()).toEqual({ expiresAt: null, ttl: null, compacted: false });
+  it("is unknown without a session or a record, then reads the panel's own", async () => {
+    expect(follow(null).last()).toEqual({
+      expiresAt: null,
+      ttl: null,
+      compacted: false,
+      changed: [],
+    });
 
-    fake.launch("ch-1");
-    fake.record(reply("m1", 4000), T0);
-    expect(last()).toEqual({ expiresAt: T0 + HOUR, ttl: "1h", compacted: false });
-    expect(service.stats).toEqual({ replies: 1, loads: 0 });
-  });
-
-  it("publishes only on a change, not on every record of one message", () => {
-    const fake = fakeBus();
-    const { seen } = follow(fake);
-    fake.launch("ch-1");
-    fake.record(reply("m1", 4000), T0);
-    fake.record(reply("m1", 4000), T0 + 5000);
-    expect(seen).toHaveLength(2);
-  });
-
-  it("seeds from a session load, whether it comes before or after a resumed launch", () => {
-    const history = [reply("m1", 4000, stamped(T0))];
-
-    const before = fakeBus();
-    const first = follow(before);
-    before.load(history);
-    before.launch("ch-1", "session-1");
-    expect(first.last()?.expiresAt).toBe(T0 + HOUR);
-
-    const after = fakeBus();
-    const second = follow(after);
-    after.launch("ch-1", "session-1");
-    after.load(history);
-    expect(second.last()?.expiresAt).toBe(T0 + HOUR);
-  });
-
-  it("keeps a page's first load through its first launch, however that launch was made", () => {
-    const fake = fakeBus();
-    const { last } = follow(fake);
-    fake.load([reply("m1", 4000, stamped(T0))]);
-    fake.record({ type: "system", subtype: "init" }, T0 + MIN);
-    expect(last()?.expiresAt).toBe(T0 + HOUR);
-  });
-
-  it("lays live replies over the loaded history", () => {
-    const fake = fakeBus();
-    const { last } = follow(fake);
-    fake.launch("ch-1", "session-1");
-    fake.load([reply("m1", 4000, stamped(T0))]);
-    fake.record(
-      { type: "user", message: { content: "again" }, parent_tool_use_id: null },
-      T0 + 10 * MIN,
-    );
-    const read = reply("m2", 0);
-    read.message.usage.cache_read_input_tokens = 4000;
-    fake.record(read, T0 + 10 * MIN + 900);
-    expect(last()).toEqual({ expiresAt: T0 + 70 * MIN, ttl: "1h", compacted: false });
-  });
-
-  it("starts over on a fresh launch after another conversation, but not on a resumed one", () => {
-    const fake = fakeBus();
-    const { last } = follow(fake);
-    fake.launch("ch-1");
-    fake.record(reply("m1", 4000), T0);
-
-    fake.launch("ch-2", "session-1");
-    expect(last()?.expiresAt).toBe(T0 + HOUR);
-
-    fake.launch("ch-3");
-    expect(last()).toEqual({ expiresAt: null, ttl: null, compacted: false });
-  });
-
-  it("replaces what it holds with a later load, which is the panel's own session", () => {
-    const fake = fakeBus();
-    const { last } = follow(fake);
-    fake.launch("ch-1");
-    fake.record(reply("m1", 4000), T0 + 2 * HOUR);
-    fake.load([reply("x1", 4000, stamped(T0))]);
-    expect(last()?.expiresAt).toBe(T0 + HOUR);
-  });
-
-  it("marks a compaction until the next reply", () => {
-    const fake = fakeBus();
-    const { last } = follow(fake);
-    fake.launch("ch-1");
-    fake.record(reply("m1", 4000), T0);
-    fake.record({ type: "system", subtype: "compact_boundary" }, T0 + MIN);
-    expect(last()?.compacted).toBe(true);
-    fake.record(reply("m2", 4000), T0 + 2 * MIN);
-    expect(last()).toEqual({ expiresAt: T0 + 2 * MIN + HOUR, ttl: "1h", compacted: false });
-  });
-
-  it("ignores another channel's records and a subagent's", () => {
-    const fake = fakeBus();
-    const { last } = follow(fake);
-    fake.launch("ch-1");
-    fake.record(reply("m1", 4000), T0, "ch-2");
-    fake.record(reply("m2", 4000, { parent_tool_use_id: "toolu_1" }), T0);
+    const session = fakeSession();
+    const { last, settle, service } = follow(session);
     expect(last()?.expiresAt).toBeNull();
+    session.promptCacheRecord.value = reply("m1");
+    await settle();
+    expect(last()).toEqual({ expiresAt: T0 + HOUR, ttl: "1h", compacted: false, changed: [] });
+    expect(service.stats).toEqual({ sessions: 1, replies: 1 });
+  });
+
+  it("follows the panel's anchor when it moves, and its compaction", async () => {
+    const session = fakeSession();
+    const { last, settle } = follow(session);
+    session.promptCacheRecord.value = reply("m1");
+    await settle();
+    session.promptCacheRecord.value = reply("m1", T0 + 10 * 60_000);
+    await settle();
+    expect(last()?.expiresAt).toBe(T0 + 70 * 60_000);
+    session.promptCacheRecord.value = { ...reply("m1"), compactedAt: T0 + 1 };
+    await settle();
+    expect(last()?.compacted).toBe(true);
+  });
+
+  it("calls a setting changed until it is switched back", async () => {
+    const session = fakeSession();
+    const { last, settle } = follow(session);
+    session.promptCacheRecord.value = reply("m1");
+    await settle();
+
+    session.modelSelection.value = "sonnet";
+    session.effortLevel.value = "low";
+    session.fastModeState.value = "on";
+    await settle();
+    expect(last()?.changed).toEqual(["model", "effort", "fastMode"]);
+
+    session.modelSelection.value = "opus";
+    session.effortLevel.value = "high";
+    session.fastModeState.value = "off";
+    await settle();
+    expect(last()?.changed).toEqual([]);
+  });
+
+  it("takes the settings of each new reply as the ones its cache was written under", async () => {
+    const session = fakeSession();
+    const { last, settle } = follow(session);
+    session.promptCacheRecord.value = reply("m1");
+    await settle();
+    session.effortLevel.value = "xhigh";
+    await settle();
+    expect(last()?.changed).toEqual(["effort"]);
+    session.promptCacheRecord.value = reply("m2", T0 + 60_000);
+    await settle();
+    expect(last()?.changed).toEqual([]);
+  });
+
+  it("compares thinking where the model takes no effort, and claims nothing it cannot know", async () => {
+    const session = fakeSession();
+    session.modelSelection.value = "haiku";
+    const { last, settle } = follow(session);
+    session.promptCacheRecord.value = reply("m1");
+    await settle();
+    session.thinkingLevelOverride.value = "high";
+    await settle();
+    // Unset when the cache was written: the panel's default, which this cannot read.
+    expect(last()?.changed).toEqual([]);
+    session.promptCacheRecord.value = reply("m2");
+    await settle();
+    session.thinkingLevelOverride.value = "low";
+    await settle();
+    expect(last()?.changed).toEqual(["thinking"]);
+  });
+
+  it("counts the 1M variant as another model where the alias still carries it", async () => {
+    const session = fakeSession();
+    session.modelSelection.value = "opus46";
+    const { last, settle } = follow(session);
+    session.promptCacheRecord.value = reply("m1");
+    await settle();
+    session.modelSelection.value = "opus46[1m]";
+    await settle();
+    expect(last()?.changed).toEqual(["model"]);
+  });
+
+  it("starts over on another session, taking its settings at the moment it is found", async () => {
+    const first = fakeSession();
+    const { last, settle, reopen, service } = follow(first);
+    first.promptCacheRecord.value = reply("m1");
+    await settle();
+
+    const second = fakeSession();
+    second.modelSelection.value = "sonnet";
+    second.promptCacheRecord.value = reply("x1", T0 - HOUR);
+    reopen(second);
+    expect(last()).toEqual({ expiresAt: T0, ttl: "1h", compacted: false, changed: [] });
+    expect(service.stats.sessions).toBe(2);
   });
 });

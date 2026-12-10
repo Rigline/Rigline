@@ -4497,3 +4497,35 @@ Not built, each a gap a person may see and none moving the figure in an ordinary
   corrects for and this does not, so any skew between the machines shows in the figure.
 - **Side questions** re-anchor the panel's clock while warm and not this one, which can go red early
   after one.
+
+**Amended (2026-12-10, Leo): the panel's own record, and red when a setting has moved.** The
+service no longer derives the cache from the records. The panel's session holds its own record,
+`promptCacheRecord`, in every corpus version from 2.1.268, by an unminified field beside the
+`modelSelection` and `effortLevel` the models service reads; the service reads it the same way,
+finding the session above `footerSpacer` on each commit, and the panel-session layer asserts the
+field at harvest (P1). Weighed against our own copy of the rule:
+
+- **A clock standing in for the panel's must show the panel's number.** It hides the panel's
+  indicator, so where the two disagree a person sees a different answer with nothing to compare it
+  to. A copy of the rule drifts in silence when the panel's moves, and the panel's did move between
+  2.1.268 and 2.1.340; a renamed field refuses the capability by name.
+- **The record already has what the copy lacked**: the correction for a remote host's clock, side
+  questions, a session moved in from the web, and each version's handling of a compaction.
+- The cost is reading the panel's internals rather than the protocol, which the models service
+  already does. Our derivation is in `1ac7f01`, which the service's source names where it reads the
+  record.
+
+**`changed`** joins what a plugin is handed: the settings that differ from those live when the
+record's reply arrived, so the next request will not read the cache. Anthropic's caching reference
+and the CLI agree that a different model, effort, thinking setting or fast mode misses
+([research/prompt-cache.md](research/prompt-cache.md)), and switching back reads the old cache
+again, so `changed` empties then. The panel's own *in doubt* flag only ever switches on, and only
+withholds a figure, so this is the service's. A setting counts only where both sides are known:
+effort where the model takes it and thinking level where it does not, and a reset to the panel's
+default claims nothing. The model is compared by its resolved id with the 1M suffix kept where the
+alias carries it, since Claude Code drops the suffix wherever it has no effect. A session opened from
+history takes the settings live at that moment as its starting point, so a change before opening is
+not seen. `cache-clock` shows `changed` as red, with the setting and the time the cache lasts until.
+
+The gaps listed above for the derivation are closed by the record, apart from in doubt, which
+`changed` replaces.

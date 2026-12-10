@@ -29,7 +29,7 @@ export type {
   Teardown,
 } from "./context.ts";
 export { definePlugin } from "./context.ts";
-export type { CacheTtl, PromptCache } from "./cache.ts";
+export type { CacheSetting, CacheTtl, PromptCache } from "./cache.ts";
 export type { CostBasis, ModelCost, SessionCost } from "./cost.ts";
 export type { DeclaredElement, DeclaredPlacement, SlotPosition, ZoneName } from "./elements.ts";
 export type {

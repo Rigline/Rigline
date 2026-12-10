@@ -6,7 +6,7 @@
  * The runtime half, which builds a plugin's slice of `ctx`, lives in the host package and is
  * joined to this by `key`.
  */
-import { type IdentifierTables, sessionGaps } from "../tables.ts";
+import { type IdentifierTables, type SessionFeature, sessionGaps } from "../tables.ts";
 
 /**
  * Everything a plugin may declare about one capability, with every key present. Declared twice per
@@ -109,7 +109,7 @@ export function booleanShape(value: unknown): string | null {
 /**
  * A contract for a switch that expands to fixed message types and anchors the host taps for it,
  * with `react`, to what react-dom must still have, and with `panelSession`, to what the panel's
- * session object must for the model capabilities.
+ * session object must have for that feature.
  */
 export function switchContract<
   K extends
@@ -128,7 +128,7 @@ export function switchContract<
   readonly messages: readonly string[];
   readonly anchors: readonly string[];
   readonly react?: boolean;
-  readonly panelSession?: boolean;
+  readonly panelSession?: SessionFeature;
   readonly summary: string;
 }): CapabilityContract<K> {
   const grant = spec.grants[0] ?? spec.key;
@@ -159,8 +159,8 @@ export function switchContract<
           gaps.push(`"${spec.key}" needs react-dom's ${needs}, which is gone: ${breaks}`);
         }
       }
-      if (spec.panelSession) {
-        for (const { needs, breaks } of sessionGaps(tables, "models")) {
+      if (spec.panelSession !== undefined) {
+        for (const { needs, breaks } of sessionGaps(tables, spec.panelSession)) {
           gaps.push(`"${spec.key}" needs the panel session's ${needs}, which is gone: ${breaks}`);
         }
       }
