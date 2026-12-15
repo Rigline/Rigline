@@ -12,6 +12,8 @@ it needs, its entry says so.
 
 ## Unreleased
 
+## 2.4.0 — 2026-12-15
+
 ### Added
 
 - `cache-clock`, a bundled plugin: the minutes until the session's prompt cache lapses, as a clock
