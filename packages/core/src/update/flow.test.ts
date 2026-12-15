@@ -14,6 +14,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -993,6 +994,101 @@ describe("a leftover (D113)", () => {
     expect(report.cleared).toEqual([]);
     expect(report.versions.map((v) => v.ext)).toEqual([whole]);
     expect(report.attention.join("\n")).not.toContain("2.1.280");
+  });
+});
+
+describe("a version VS Code deletes while the run is at it (D113)", () => {
+  /** Versions in one listing, oldest first. */
+  function installed(...versions: string[]): { extensionsDir: string; exts: string[] } {
+    const extensionsDir = tempDir("rigline-extensions-");
+    const exts = versions.map((version) => {
+      const ext = join(extensionsDir, `anthropic.claude-code-${version}-win32-x64`);
+      cpSync(fixture({ version }), ext, { recursive: true });
+      return ext;
+    });
+    return { extensionsDir, exts };
+  }
+
+  /** The first half of VS Code's delete, which takes the whole directory out of the way at once. */
+  function deleteAsVsCode(ext: string): void {
+    if (existsSync(ext)) renameSync(ext, `${ext}.712f3c1e.vsctmp`);
+  }
+
+  /** The install's own `mkdir` landing after the delete. */
+  function remake(ext: string): void {
+    mkdirSync(join(ext, "webview", "rigline"), { recursive: true });
+    writeFileSync(join(ext, "webview", "rigline", "pre.js"), "");
+  }
+
+  it.each([
+    [
+      "while it is sampled, and the one after it",
+      (a: string, b: string) => [a, b].map(deleteAsVsCode),
+    ],
+    [
+      "and the install makes its directory again",
+      (a: string, b: string) => {
+        deleteAsVsCode(a);
+        deleteAsVsCode(b);
+        remake(a);
+      },
+    ],
+  ])("needs nobody when it goes %s", (_when, deletion) => {
+    const { extensionsDir, exts } = installed("2.1.336", "2.1.337", "2.1.340");
+    const [first, second, newest] = exts as [string, string, string];
+    let deleted = false;
+
+    const report = update({
+      extensionsDir,
+      payloadDir: payload(),
+      dir: tempDir("rigline-cwd-"),
+      baselinePath: join(tempDir("rigline-home-"), "baseline.json"),
+      // The first sleep is inside the first version's install, after its files were found whole.
+      wholeness: {
+        sleep: () => {
+          if (!deleted) deletion(first, second);
+          deleted = true;
+        },
+      },
+    });
+
+    expect(report.versions.map((v) => v.ext)).toEqual([newest]);
+    expect(report.attention.join("\n")).not.toMatch(/2\.1\.33[67]/);
+    expect(readFileSync(join(newest, "webview", "index.js"), "utf8")).toContain("rigline/pre.js");
+    expect(report.scan?.version).toBe("2.1.340");
+    expect(existsSync(first)).toBe(false);
+  });
+
+  it("needs nobody from check either", () => {
+    const { extensionsDir, exts } = installed("2.1.336", "2.1.340");
+    const [first, newest] = exts as [string, string];
+
+    const report = check({
+      extensionsDir,
+      dir: tempDir("rigline-cwd-"),
+      baselinePath: join(tempDir("rigline-home-"), "baseline.json"),
+      // Read straight after the listing, which is where the delete has to land.
+      get anchorsPath() {
+        deleteAsVsCode(first);
+        return join(home, "anchors.json");
+      },
+    });
+
+    expect(report.versions.map((v) => v.ext)).toEqual([newest]);
+    expect(report.attention.join("\n")).not.toContain("2.1.336");
+  });
+
+  it("is still reported when the directory was named, not listed", () => {
+    const gone = join(tempDir("rigline-extensions-"), "anthropic.claude-code-2.1.336-win32-x64");
+
+    const report = update({
+      exts: [gone],
+      payloadDir: payload(),
+      dir: tempDir("rigline-cwd-"),
+      baselinePath: join(tempDir("rigline-home-"), "baseline.json"),
+    });
+
+    expect(report.versions.map((v) => v.refused?.kind)).toEqual(["damaged"]);
   });
 });
 

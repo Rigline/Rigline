@@ -35,7 +35,12 @@ import {
   UserError,
 } from "../errors.ts";
 import { readBundles, wholenessProblem } from "../extension/bundles.ts";
-import { EXTENSIONS_DIR, extensionVersion, installedExtensions } from "../extension/locate.ts";
+import {
+  EXTENSIONS_DIR,
+  extensionVersion,
+  installedExtensions,
+  isGone,
+} from "../extension/locate.ts";
 import {
   verdict as bundleVerdict,
   clearLeftovers,
@@ -273,6 +278,14 @@ export function refusalOf(error: unknown): Refusal | null {
   return null;
 }
 
+/**
+ * Whether a version failed because VS Code deleted it after this run listed it, which leaves nothing
+ * to report (D113). A directory named on the command line is reported whatever became of it.
+ */
+function deletedSinceListed(options: FlowOptions, ext: string): boolean {
+  return options.exts === undefined && isGone(ext);
+}
+
 /** A version the flow left as it was: what is on disk, and nothing the flow did not learn. */
 function refusedVersion(ext: string, refused: Refusal, log: readonly string[]): VersionReport {
   let version = basename(ext);
@@ -349,6 +362,7 @@ function checkHeld(options: FlowOptions): FlowReport {
       if (whole?.kind === "damaged") throw new DamagedExtensionError(ext, whole.problem);
       h = harvestOne(ext, overrides);
     } catch (error) {
+      if (deletedSinceListed(options, ext)) continue;
       const refused = refusalOf(error);
       if (refused === null) throw error;
       versions.push(refusedVersion(ext, refused, []));
@@ -410,8 +424,6 @@ function updateHeld(options: UpdateOptions): FlowReport {
         "until you run `rigline install`",
     );
   }
-  // Only from its own listing: a directory named on the command line is the person's to judge.
-  const cleared = options.exts === undefined ? clearLeftovers(options.extensionsDir) : [];
   const exts = options.exts ?? installedExtensions(options.extensionsDir);
   const overrides = readAnchorOverrides(options.anchorsPath ?? riglinePaths().anchors);
   // Once, before any version is touched, so every version bakes the same settings (D110).
@@ -433,6 +445,7 @@ function updateHeld(options: UpdateOptions): FlowReport {
     // the same work done twice on purpose: sharing it would make the installer's correctness depend
     // on a caller having harvested the right directory.
     let report: InstallReport;
+    let h: Harvested;
     try {
       report = install(ext, {
         payloadDir: options.payloadDir,
@@ -443,17 +456,18 @@ function updateHeld(options: UpdateOptions): FlowReport {
         ...(options.wholeness === undefined ? {} : { wholeness: options.wholeness }),
         log: (line) => log.push(line),
       });
+      h = harvestOne(ext, overrides);
     } catch (error) {
+      if (deletedSinceListed(options, ext)) continue;
       const refused = refusalOf(error);
       if (refused === null) throw error;
       versions.push(refusedVersion(ext, refused, log));
       continue;
     }
-    const h = harvestOne(ext, overrides);
     harvested.push(h);
     versions.push({
       ext,
-      version: extensionVersion(ext),
+      version: h.version,
       refused: null,
       verdicts: report.verdicts,
       ...anchorReport(h.generated),
@@ -474,6 +488,10 @@ function updateHeld(options: UpdateOptions): FlowReport {
     tokenProblem = report.tokenProblem;
     unloaded = report.unloaded;
   }
+
+  // After the loop, so one this run made goes too. Only from its own listing: a directory named on
+  // the command line is the person's to judge.
+  const cleared = options.exts === undefined ? clearLeftovers(options.extensionsDir) : [];
 
   return settle(options, overrides, harvested, versions, options, {
     kind: "install",

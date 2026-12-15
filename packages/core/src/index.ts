@@ -91,6 +91,7 @@ export {
   extensionVersion,
   findExtension,
   installedExtensions,
+  isGone,
   isLeftover,
   leftoverExtensions,
   supersededExtensions,

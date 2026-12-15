@@ -28,6 +28,9 @@ it needs, its entry says so.
 
 - The pointer over a pill that does nothing when clicked, such as the context percentage or the
   auto-compact window, is an arrow rather than a text cursor.
+- After a Claude Code update, the status item no longer says *Rigline: needs you* because VS Code
+  deleted the old version while Rigline was looking at it. It was likeliest with several windows
+  open, and nothing was wrong: the new version was already injected.
 
 ## 2.3.2 — 2026-12-09
 

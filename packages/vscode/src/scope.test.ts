@@ -1,5 +1,8 @@
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { injectedDir, injectsHere } from "./scope.ts";
+import { injectedDir, injectsHere, installedIn } from "./scope.ts";
 
 describe("injectsHere", () => {
   it("is true for VS Code's own extensions directory", () => {
@@ -21,5 +24,25 @@ describe("injectsHere", () => {
 
   it("names the directory it compares against", () => {
     expect(injectedDir("/home/leo", "linux")).toBe("/home/leo/.vscode/extensions");
+  });
+});
+
+describe("installedIn", () => {
+  it("lists Claude Code's versions, and not one VS Code is part-way through deleting", () => {
+    const root = mkdtempSync(join(tmpdir(), "rigline-scope-"));
+    try {
+      const whole = join(root, "anthropic.claude-code-2.1.340-win32-x64");
+      mkdirSync(whole);
+      mkdirSync(join(root, "anthropic.claude-code-2.1.339-win32-x64.265d6e21.vsctmp"));
+      mkdirSync(join(root, "someoneelse.thing-9.9.9"));
+
+      expect(installedIn(root)()).toEqual([whole]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("is nothing for a directory it cannot read", () => {
+    expect(installedIn(join(tmpdir(), "rigline-no-such-directory"))()).toEqual([]);
   });
 });

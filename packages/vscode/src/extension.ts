@@ -6,7 +6,7 @@
  * all, since nothing here can run outside an extension host.
  */
 import { type ChildProcess, execFile, type StdioOptions, spawn } from "node:child_process";
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import * as vscode from "vscode";
@@ -24,7 +24,7 @@ import { CLAUDE_CODE, type Editor, type Health } from "./editor.ts";
 import { PROBE_ARGS, PROBE_TIMEOUT_MS } from "./node.ts";
 import { addToProfiles } from "./profiles.ts";
 import { type ReloadOffer, reloadOffer } from "./reload.ts";
-import { injectedDir, injectsHere } from "./scope.ts";
+import { injectedDir, injectsHere, installedIn } from "./scope.ts";
 import { type Stamps, startingReason, type WatchReason, watchExtension } from "./watch.ts";
 
 /** Not contributed to the palette: VS Code already has one, and this one clears our status. */
@@ -327,29 +327,6 @@ function captureEngine(
     child.on("error", fail);
     child.on("close", (code) => done({ code: code ?? 1, stdout }));
   });
-}
-
-/**
- * Every installed Claude Code directory, by name, sorted.
- *
- * The root is this extension's own parent, which is the directory this host installs user
- * extensions into — we are in it, and it is there whether or not Claude Code is. Read from disk
- * rather than asked of VS Code, because `extensionUri` is fixed at what this host loaded and so
- * cannot report an install that happened since (D82).
- */
-function installedIn(root: string): () => readonly string[] {
-  const prefix = `${CLAUDE_CODE}-`.toLowerCase();
-  return () => {
-    try {
-      return readdirSync(root, { withFileTypes: true })
-        .filter((entry) => entry.isDirectory() && entry.name.toLowerCase().startsWith(prefix))
-        .map((entry) => join(root, entry.name))
-        .sort();
-    } catch {
-      // Unreadable is reported as nothing installed, which the next look corrects if it was a blip.
-      return [];
-    }
-  };
 }
 
 /**

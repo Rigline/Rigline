@@ -3038,6 +3038,29 @@ Rejected: making each `mkdir` below the version directory non-recursive, so the 
 it. That narrows the window without closing it, since a delete can still land between two writes,
 and the removal makes it unnecessary.
 
+**A version gone by the time it fails is not a refused version (amended 2026-12-15).** The removal
+healed the disk, and the run that lost the race still reported the version under *Needs you*, so its
+window's status item asked for a person until it reloaded. VS Code deletes superseded versions as it
+starts, which is when every window's companion installs, so on a machine with several windows most
+updates did it. Read in one machine's companion logs, 2026-12-09 to 2026-12-15, it wore three of
+D104's refusals: *still being written*, *damaged* and *the filesystem refused*.
+
+VS Code renames the directory to `<name>.<hash>.vsctmp` whole and then deletes that
+(`deleteExtensionFromLocation`, read in 1.150.0's `sharedProcessMain.js`). So a deleted version's
+directory is either not there or a leftover, and `install` and `check` ask that of any version that
+fails before asking what the failure was, and drop it from the report. The order matters: a delete
+landing part-way through reading the bundles throws an error that is no refusal, which would end the
+run before the newer version's turn. A directory named with `--ext` is reported whatever became of
+it. `install` removes leftovers after its loop, so one it has just made goes too.
+
+`.vsctmp` ends a name that still starts as a version's does, so core's listing and the companion's
+both pass over it. The companion had been counting one as an installed version, and by its code one
+appearing while it watched was an arrival: an install, and *ready to restart*, about a version on its
+way out.
+
+Rejected: skipping a version VS Code has marked in `.obsolete`. The mark comes at the update and the
+delete at a later start, and until then an open window is still running that version (D4).
+
 **D114. What Rigline writes into an extension is whole or not there, and an unfinished write from
 before is recognised (2026-09-29).** A write cut short — the engine killed, the machine off — left a
 truncated bundle or backup, and the settle then made it worse. A truncated injection shares no

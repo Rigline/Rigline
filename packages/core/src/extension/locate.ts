@@ -17,6 +17,11 @@ export const EXTENSIONS_DIR = join(homedir(), ".vscode", "extensions");
 /** The URL scheme of the product whose extensions `EXTENSIONS_DIR` holds. */
 export const URL_SCHEME = "vscode";
 export const EXTENSION_NAME_PREFIX = "anthropic.claude-code-";
+/**
+ * What VS Code ends a version's name with while deleting it, the version still at the front (D113).
+ * The companion's copy is in `packages/vscode/src/scope.ts`.
+ */
+const DELETING_SUFFIX = ".vsctmp";
 
 /** The first three numeric groups in a directory name, which are always the version. */
 function versionKey(name: string): readonly number[] {
@@ -36,13 +41,18 @@ function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-/** Every directory named as a Claude Code version, oldest first. */
+/** Every directory named as a Claude Code version, oldest first, less any VS Code is deleting. */
 function versionDirs(extensionsDir: string): string[] {
   if (!existsSync(extensionsDir)) {
     return [];
   }
   return readdirSync(extensionsDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && entry.name.startsWith(EXTENSION_NAME_PREFIX))
+    .filter(
+      (entry) =>
+        entry.isDirectory() &&
+        entry.name.startsWith(EXTENSION_NAME_PREFIX) &&
+        !entry.name.endsWith(DELETING_SUFFIX),
+    )
     .map((entry) => entry.name)
     .sort(compareVersions)
     .map((name) => join(extensionsDir, name));
@@ -61,6 +71,14 @@ export function isLeftover(dir: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Whether VS Code has deleted the version that was at `dir`. It renames the directory away whole, so
+ * what is there now is nothing, or what an install made again (D113).
+ */
+export function isGone(dir: string): boolean {
+  return !existsSync(dir) || isLeftover(dir);
 }
 
 /**

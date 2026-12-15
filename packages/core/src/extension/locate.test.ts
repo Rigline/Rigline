@@ -8,6 +8,7 @@ import {
   extensionVersion,
   findExtension,
   installedExtensions,
+  isGone,
   isLeftover,
   leftoverExtensions,
   supersededExtensions,
@@ -72,7 +73,30 @@ describe("a leftover (D113)", () => {
   });
 });
 
+describe("isGone (D113)", () => {
+  it("is a version that is not there, or one only Rigline's payload is left of", () => {
+    const extensionsDir = tempDir();
+    const name = `${EXTENSION_NAME_PREFIX}2.1.280-win32-x64`;
+    expect(isGone(join(extensionsDir, name))).toBe(true);
+    expect(isGone(makeLeftover(extensionsDir, name))).toBe(true);
+  });
+
+  it("is not a version with a file missing, which is damage", () => {
+    expect(isGone(makeExtension(tempDir(), `${EXTENSION_NAME_PREFIX}2.1.280-win32-x64`))).toBe(
+      false,
+    );
+  });
+});
+
 describe("installedExtensions", () => {
+  it("passes over the directory VS Code renames a version to while deleting it", () => {
+    const extensionsDir = tempDir();
+    const whole = makeExtension(extensionsDir, `${EXTENSION_NAME_PREFIX}2.1.340-win32-x64`);
+    makeExtension(extensionsDir, `${EXTENSION_NAME_PREFIX}2.1.339-win32-x64.265d6e21.vsctmp`);
+
+    expect(installedExtensions(extensionsDir)).toEqual([whole]);
+  });
+
   it("sorts numerically, oldest first, never lexically", () => {
     // The bug this pins: "2.1.59" sorts above "2.1.263" as a string, and both can be on disk at
     // once during the window an update is installing.

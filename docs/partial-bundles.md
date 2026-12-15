@@ -178,3 +178,8 @@ deletes it again.
 Such a directory, named as a version and holding only `webview/rigline/`, is Rigline's leftover: the
 listing passes over it, and `install` and `restore` remove it under the injection lock. Anything
 more in the directory is not a leftover, and gets the refusal above.
+
+The run that was part-way into the version says nothing about it. VS Code deletes by renaming the
+whole directory to `<name>.<hash>.vsctmp` first, so a version that failed and is now absent, or only a
+leftover, was deleted, and is dropped from the report rather than refused. Both listings pass over
+`.vsctmp`.
