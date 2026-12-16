@@ -12,6 +12,13 @@ it needs, its entry says so.
 
 ## Unreleased
 
+### Fixed
+
+- `worktree`'s host patch applies again on Claude Code 2.1.350, where Rigline reported *its host
+  patch did not apply: anchor not found in the host bundle*. Without it the session list leaves out
+  the sessions that began in a worktree; the worktree's name on the tab and under the composer was
+  unaffected.
+
 ## 2.4.0 — 2026-12-15
 
 ### Added

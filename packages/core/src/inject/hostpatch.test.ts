@@ -1,4 +1,9 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { CORPUS_VERSIONS, missing, versionDir } from "../../test/corpus.ts";
+import { checkoutPluginsDir } from "../assets.ts";
+import { declaredPatches, discoverPlugins } from "../plugins/discover.ts";
 import { applyPatches, type DeclaredPatch, patchRefusal } from "./hostpatch.ts";
 
 function patch(plugin: string, find: string, replace: string, required = false): DeclaredPatch {
@@ -127,5 +132,24 @@ describe("patchRefusal", () => {
 
     expect(patchRefusal("a", outcomes)).toBeNull();
     expect(patchRefusal("nobody", outcomes)).toBeNull();
+  });
+});
+
+describe("the first-party plugins' patches", () => {
+  const declared = declaredPatches(discoverPlugins([checkoutPluginsDir() as string]));
+
+  it("finds at least one, so the sweep below is not vacuous", () => {
+    expect(declared.map((d) => d.plugin)).toContain("worktree");
+  });
+
+  it.each(CORPUS_VERSIONS)("each apply on %s", (version) => {
+    const skip = missing(version);
+    if (skip) {
+      console.warn(skip);
+      return;
+    }
+    const pristine = readFileSync(join(versionDir(version), "extension.js"));
+    const { outcomes } = applyPatches(pristine, declared);
+    expect(outcomes.filter((o) => !o.applied)).toEqual([]);
   });
 });

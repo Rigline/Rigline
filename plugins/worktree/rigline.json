@@ -30,9 +30,9 @@
   },
   "patches": [
     {
-      "find": "{dir:this.cwd,includeWorktrees:!1,includeProgrammatic:this.includeProgrammaticSessions}",
-      "replace": "{dir:this.cwd,includeWorktrees:!0,includeProgrammatic:this.includeProgrammaticSessions}",
-      "why": "The session list's own fetch opts out of the worktree enumeration the extension already implements and already uses elsewhere (getSession, the resume precheck). Flipping this one flag makes a session that was already relocated into a worktree before this panel connected show up in list_sessions_response, so the prefix can find it on boot, and the extension's own worktree pill, grouping and reload resolution start working too. Optional: without it, ctx.onToolResult still catches every worktree move made during the conversation; this only recovers the session that had already moved before the panel opened.",
+      "find": "dir:this.cwd,includeWorktrees:!1",
+      "replace": "dir:this.cwd,includeWorktrees:!0",
+      "why": "The session list's own fetch opts out of the worktree enumeration the extension already implements and already uses elsewhere (getSession, the resume precheck). Flipping this one flag lists the sessions in the repository's other worktrees too. Claude Code 2.1.336 and earlier need it for a session that moved into a worktree before this panel connected, so the prefix can find it on boot; 2.1.340 and later list that one themselves, and there it adds the sessions that began in a worktree. Optional: without it, ctx.onToolResult still catches every worktree move made during the conversation.",
       "required": false
     }
   ]

@@ -23,8 +23,8 @@ behaviour that is already there, is carrying much more risk for much less.
 
 ```json
 {
-  "find":    "{dir:this.cwd,includeWorktrees:!1,includeProgrammatic:…}",
-  "replace": "{dir:this.cwd,includeWorktrees:!0,includeProgrammatic:…}",
+  "find":    "dir:this.cwd,includeWorktrees:!1",
+  "replace": "dir:this.cwd,includeWorktrees:!0",
   "why":     "…what it buys, and what is lost without it",
   "required": false
 }
@@ -134,11 +134,13 @@ full for the one case — a panel behaving oddly — where somebody wants to rea
 
 1. **Find the site in a corpus bundle**, not in the live extension directory. Confirm `find` occurs
    exactly once there, and check it in every corpus version you can: a string unique in one build
-   and doubled in the next is the ambiguity refusal waiting to happen.
+   and doubled in the next is the ambiguity refusal waiting to happen. A first-party plugin's patch
+   is held to every corpus version by `hostpatch.test.ts`.
 2. **Keep the byte length.** `!1` to `!0` is the archetype. If the change you want cannot be made
    without resizing, it is not a host patch.
 3. **Include enough context to be unique, and no more.** A longer `find` is more likely to be broken
-   by an unrelated edit nearby; a shorter one is more likely to match twice. Anchor on structure the
+   by an unrelated edit nearby; a shorter one is more likely to match twice. Never run to an object
+   literal's closing brace, which a new property on the end breaks. Anchor on structure the
    minifier preserves — property names, string literals — rather than on identifiers it invents.
 4. **Write the `why` for somebody deciding whether to keep it**: what it buys, what is lost without
    it, and why `required` is set the way it is.

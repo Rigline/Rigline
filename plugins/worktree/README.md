@@ -89,11 +89,18 @@ gate the extension applies to its own worktree pill and banner.
 The session-list fetch the extension makes internally passes `includeWorktrees: false`, which is
 the one caller in the whole extension that opts out of worktree enumeration it already implements
 and already uses elsewhere (`getSession`, the resume precheck). This plugin declares an **optional**
-byte patch flipping that flag to `true`, so a session already relocated into a worktree before this
-panel connected shows up in `list_sessions_response` too — recovering exactly the case
-`ctx.onToolResult` cannot reach, since no tool call happened here to observe it. The patch is optional:
-without it, the plugin still catches every worktree move made during the conversation itself, and
-only loses the "already there when the panel connected, or after a reload" case.
+byte patch flipping that flag to `true`, which lists the sessions in the repository's other
+worktrees too. What that buys depends on the Claude Code version:
+
+- **2.1.336 and earlier** list no session that has moved into a worktree. The patch recovers the one
+  already there when this panel connected, or after a reload, which is exactly the case
+  `ctx.onToolResult` cannot reach, since no tool call happened here to observe it.
+- **2.1.340 and later** look in `.claude/worktrees/` themselves for the sessions that moved there
+  from this folder, so the prefix finds those without the patch. It adds the sessions that *began*
+  in a worktree, or moved to one kept elsewhere, to the session list.
+
+The patch is optional: without it, the plugin still catches every worktree move made during the
+conversation itself.
 
 ## What it cannot see
 
