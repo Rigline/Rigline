@@ -137,6 +137,13 @@ what a plugin is written against.
   itself landing under running windows. Triggered by a second report: capture the notice's detail
   line, the *A Claude Code panel…* line in Claude Code's output channel, and whether the blank
   survives *Developer: Reload Window*.
+- **Dropping `worktree`'s host patch.** Claude Code 2.1.336 and earlier need it for the prefix to
+  find a session that moved into a worktree before the panel opened. From 2.1.340 the extension's own
+  `listMovedSessions` lists those, and the patch only adds sessions that began in a worktree, or
+  moved to one outside `.claude/worktrees/`, to the session list. That is read in the bundles, not
+  seen live. Triggered by Claude Code 2.1.365 or later being out: raise it with Leo. Before dropping
+  it, check that `listMovedSessions` is still there, see the prefix survive a reload with the patch
+  off, and weigh who is still on 2.1.336 or earlier and whether the extra sessions are worth keeping.
 - **The RIG pill as an element** (D97). Triggered by somebody asking to move it; weigh a person
   switching off the one control that always reaches the menu.
 - **Colour on `Pill`** (D89): any colour allowed, the theme's own the easy choice. Triggered by the
