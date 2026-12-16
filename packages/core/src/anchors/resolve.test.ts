@@ -232,10 +232,12 @@ describe("corpus", () => {
         // modelPill was applied twice until the agent-map button arrived in 2.1.269, which is the
         // drift `classes.reused` exists to report. timelineMessage gained the focus view's
         // focus-run-in-background-row in 2.1.289, which assistantRow's testid refines out. By
-        // 2.1.336 every count had grown, and each new site was read against its refinement.
+        // 2.1.336 every count had grown, and each new site was read against its refinement. In
+        // 2.1.350 the session label moved inside the model picker, and its own pill went.
         const since = (v: string) => CORPUS_VERSIONS.indexOf(version) >= CORPUS_VERSIONS.indexOf(v);
         const [since289, since336] = [since("2.1.289"), since("2.1.336")];
-        expect(sites.gGYT1w?.modelPill).toBe(version === "2.1.268" ? 2 : since336 ? 4 : 3);
+        const pills = since336 && !since("2.1.350") ? 4 : 3;
+        expect(sites.gGYT1w?.modelPill).toBe(version === "2.1.268" ? 2 : pills);
         expect(sites["07S1Yg"]?.message).toBe(since336 ? 8 : 3);
         expect(sites["07S1Yg"]?.userMessageContainer).toBe(since336 ? 7 : 3);
         expect(sites.OOQiHg?.sessionName).toBe(since336 ? 3 : 2);
