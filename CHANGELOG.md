@@ -12,6 +12,8 @@ it needs, its entry says so.
 
 ## Unreleased
 
+## 2.5.0 — 2026-12-17
+
 ### Added
 
 - `rigline.maintainerAlerts`, a VS Code setting for whoever maintains Rigline, off by default: the
