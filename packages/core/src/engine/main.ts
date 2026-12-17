@@ -63,6 +63,7 @@ import {
   type FlowReport,
   findEditors,
   findExtension,
+  flowExit,
   formatDiff,
   formatDoctor,
   formatFlow,
@@ -146,16 +147,17 @@ const USAGE = `rigline ${CORE_VERSION}
       ./generated.ts rigline codegen wrote, when the directory has one, and records the new
       baseline; never commits either. --ext touches only DIR: no companion, no baseline,
       and no undoing a restore for the installed versions. The report ends with what to
-      reload, then anything that needs you. --verbose adds paths, harvest counts, each host
-      patch and the full drift. Every command that injects does the same about the
-      companion. Exits 1 when a person is needed.
+      reload, then what waits on a release, which is nothing for you to do, then anything
+      that needs you. --verbose adds paths, harvest counts, each host patch and the full
+      drift. Every command that injects does the same about the companion. Exits 1 when
+      something needs you, or when a version was left without Rigline.
 
   rigline check [--ext DIR] [--verbose]
       Read-only. Per installed version (or DIR): whether it is injected and by which
       engine, which plugins it would refuse and by which identifier, which curated anchors
       it lacks, and what it makes of each entry in ~/.rigline/anchors.json; and which VS
       Code profiles install would give the companion or bring it up to date in. --verbose
-      lists what moved since the baseline. Exits 1 when a person is needed.
+      lists what moved since the baseline. Exits 1 as install does.
 
   rigline add PATH|SPEC [--now]
       Install a plugin into ~/.rigline/plugins, say what it can do, and re-inject. PATH is a
@@ -298,6 +300,7 @@ function pluginOptions(): NonNullable<InstallOptions["plugins"]> {
     roots: discoveryRoots(),
     last: ["probe"],
     bundledRoot: bundledPluginsDir(),
+    addedRoot: paths.plugins,
     configPath: paths.config,
     tokenPath: paths.token,
   };
@@ -448,7 +451,7 @@ async function reinject(options: ReinjectOptions = {}): Promise<number> {
       ...(reload === undefined ? {} : { reload }),
     }),
   );
-  return full.attention.length > 0 ? 1 : 0;
+  return flowExit(full);
 }
 
 /**
@@ -1297,7 +1300,7 @@ function checkCommand(args: string[]): number {
   if ((look?.lines.length ?? 0) > 0) console.log("");
   const full = withNeeds(report, look?.needs ?? []);
   console.log(formatFlow(full, { verbose: values.verbose }));
-  return full.attention.length > 0 ? 1 : 0;
+  return flowExit(full);
 }
 
 /**

@@ -77,6 +77,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const editor: Editor = {
     setting,
+    flag: (key) => vscode.workspace.getConfiguration("rigline").get<boolean>(key) === true,
     extensionPath: (id) => vscode.extensions.getExtension(id)?.extensionUri.fsPath,
     extensionActive: (id) => vscode.extensions.getExtension(id)?.isActive === true,
     onExtensionsChanged: (listener) => vscode.extensions.onDidChange(() => listener()),
@@ -257,9 +258,11 @@ async function run(
   // Not awaited: an unanswered notification would otherwise hold the watcher's reaction lock for
   // as long as it stands, and the next update would be dropped as a follower (D82).
   if (result.kind === "injected") void offer.settle(result.reload, result.engine);
-  // A run that wants a person may still have injected, so the offer is still owed — but it does not
-  // get to overwrite what the status line is saying about the person.
-  if (result.kind === "attention") void offer.settle(result.reload, "", true);
+  // A run that wants a person, or waits on a release, may still have injected, so the offer is still
+  // owed — but it does not get to overwrite what the status line is saying.
+  if (result.kind === "attention" || result.kind === "behind") {
+    void offer.settle(result.reload, "", true);
+  }
 
   // After the offer, which it must not delay, and never with a named engine: a checkout is never
   // updated, and a companion it added would run the released engine (D94, D100, D144).

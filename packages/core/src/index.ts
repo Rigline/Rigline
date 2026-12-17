@@ -235,5 +235,5 @@ export type {
   UpdateOptions,
   VersionReport,
 } from "./update/flow.ts";
-export { check, formatFlow, refusalOf, update } from "./update/flow.ts";
+export { check, flowExit, formatFlow, refusalOf, update } from "./update/flow.ts";
 export { CORE_VERSION } from "./version.ts";

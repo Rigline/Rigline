@@ -355,6 +355,8 @@ export interface InstallOptions {
     readonly last?: readonly string[];
     /** Which of `roots` is core's bundled set, so overriding one is not reported as a collision. */
     readonly bundledRoot?: string;
+    /** Which of `roots` holds the plugins the person added, whose refusal needs them (D153). */
+    readonly addedRoot?: string;
     readonly configPath: string;
     /** `~/.rigline/token`, made if absent and baked for the panel's Save (D93). Absent bakes none. */
     readonly tokenPath?: string;
@@ -384,6 +386,8 @@ export interface InstallOptions {
 /** One enabled plugin's verdict against the tables harvested from this extension directory (D43). */
 export interface PluginVerdict {
   readonly plugin: string;
+  /** Whether the person added it, so that updating it or switching it off is theirs to do (D153). */
+  readonly added: boolean;
   /**
    * Why it will not load on this version, or null: the identifier that is gone, or an import the
    * panel does not provide.
@@ -439,9 +443,11 @@ export function pluginVerdicts(
   enabled: readonly DiscoveredPlugin[],
   tables: IdentifierTables,
   patches: readonly PatchOutcome[] = [],
+  addedRoot?: string,
 ): PluginVerdict[] {
   return enabled.map((p) => ({
     plugin: p.name,
+    added: p.root === addedRoot,
     refusal:
       patchRefusal(p.name, patches) ??
       capabilityViolation(p.manifest.uses, tables) ??
@@ -531,7 +537,7 @@ export function install(ext: string, options: InstallOptions): InstallReport {
   let verdicts: readonly PluginVerdict[] = [];
 
   if (plugins) {
-    const { roots, last, bundledRoot, config, tokenPath } = plugins;
+    const { roots, last, bundledRoot, addedRoot, config, tokenPath } = plugins;
     const note = (line: string): void => {
       configNotes.push(line);
     };
@@ -615,7 +621,7 @@ export function install(ext: string, options: InstallOptions): InstallReport {
     if (writeIfChanged(join(state.payloadDir, "registry.js"), baked)) wrotePayload = true;
 
     // Before the notes, because this is the one report that says whether a plugin will work here.
-    verdicts = pluginVerdicts(enabled, generated.tables, outcomes);
+    verdicts = pluginVerdicts(enabled, generated.tables, outcomes, addedRoot);
     for (const verdict of verdicts) {
       if (verdict.refusal)
         log(`${verdict.plugin}: REFUSED on ${generated.tables.version} — ${verdict.refusal}`);

@@ -79,6 +79,16 @@ const manifest = {
             "and never updated: `packages/core/dist/engine/bin.js` in a checkout, whose " +
             "`rigline install` prints the line to set. Leave blank to run the released engine.",
         },
+        // Application scope: set once, it holds in every profile and syncs to every machine (D153).
+        "rigline.maintainerAlerts": {
+          type: "boolean",
+          default: false,
+          scope: "application",
+          markdownDescription:
+            "For maintaining Rigline. The status item also says *needs you* for what only a " +
+            "release can fix, such as a bundled plugin a new Claude Code version breaks. The " +
+            "Rigline output lists those either way.",
+        },
       },
     },
   },

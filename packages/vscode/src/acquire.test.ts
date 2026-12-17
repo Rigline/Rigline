@@ -10,10 +10,12 @@ import { describe, expect, it } from "vitest";
 import { stubEditor } from "../test/editor.ts";
 import {
   type AcquireOptions,
+  ALERTS_SETTING,
   acquireAndInject,
+  ENGINE_FAILURE_KEY,
   LABEL,
   marked,
-  needsYou,
+  reported,
   saveLayout,
   saveSettings,
   showPlugins,
@@ -462,7 +464,109 @@ describe("acquireAndInject", () => {
       exists: (p) => p === NODE,
       env: { PATH: NODE_DIR },
     });
-    expect(silent.statuses.at(-1)?.tooltip).toBe("The engine exited 3 without saying why.");
+    // A crash is Rigline's bug, so it claims nobody (D153).
+    expect(silent.statuses.at(-1)).toEqual({
+      health: "attention",
+      text: "Rigline: failed",
+      tooltip: "The engine exited 3 without saying why.",
+    });
+  });
+
+  describe("what waits on a release (D153)", () => {
+    const GAP = '2.1.350: "worktree" loads without one of its optional dependencies — a host patch';
+    const UNREAD = "2.1.400 was not injected: Rigline cannot read this version of Claude Code";
+    const WAITING = ["2.1.350: refreshed", "", "Waiting on a release:", `  - ${GAP}`];
+    const BEHIND = ["Waiting on a release:", `  - ${UNREAD}`];
+    const MINE = ["", "Needs you:", "  - config.yaml has a typo"];
+
+    /** One run over an engine that said this, with `rigline.maintainerAlerts` as given. */
+    async function run(
+      lines: readonly string[],
+      code: number,
+      over: {
+        readonly alerts?: boolean;
+        readonly reason?: AcquireOptions["reason"];
+        readonly update?: AcquireOptions["acquisition"]["updateEngine"];
+        readonly memory?: readonly [string, unknown];
+      } = {},
+    ) {
+      const e = stubEditor({
+        extensionPath: () => CLAUDE_DIR,
+        flag: (key) => key === ALERTS_SETTING && over.alerts === true,
+      });
+      if (over.memory !== undefined) e.memory.set(...over.memory);
+      const a = acquisition(over.update === undefined ? {} : { updateEngine: over.update }, {
+        code,
+        lines,
+      });
+      const result = await acquireAndInject({
+        editor: e.editor,
+        acquisition: a.acquisition,
+        ...runner(a),
+        ...QUIET,
+        ...(over.reason === undefined ? {} : { reason: over.reason }),
+        version: "2.4.0",
+        exists: (p) => p === NODE,
+        env: { PATH: NODE_DIR },
+      });
+      return { kind: result.kind, status: e.statuses.at(-1), lines: e.lines };
+    }
+
+    it("stays green over it, saying where it is listed", async () => {
+      const { kind, status, lines } = await run(WAITING, 0);
+      expect(kind).toBe("injected");
+      expect(status).toEqual({
+        health: "ok",
+        text: "Rigline",
+        tooltip:
+          "Injected by engine 1.0.0-alpha.7\n\nThe Rigline output lists what waits on a release.",
+      });
+      expect(lines).toContain(`  - ${GAP}`);
+    });
+
+    it("stays ready to restart over it too", async () => {
+      const { status } = await run(WAITING, 0, {
+        reason: { kind: "moved", arriving: [CLAUDE_DIR] },
+      });
+      expect(status).toMatchObject({ health: "ready", text: "Rigline: ready to restart" });
+    });
+
+    it("needs you for it with maintainerAlerts on", async () => {
+      const { kind, status } = await run(WAITING, 0, { alerts: true });
+      expect(kind).toBe("attention");
+      expect(status).toEqual({ health: "attention", text: "Rigline: needs you", tooltip: GAP });
+    });
+
+    it("leaves it out of the tooltip when something else needs you, unless it is on", async () => {
+      const off = await run([...WAITING, ...MINE], 1);
+      expect(off.status).toMatchObject({
+        text: "Rigline: needs you",
+        tooltip: "config.yaml has a typo",
+      });
+      const on = await run([...WAITING, ...MINE], 1, { alerts: true });
+      expect(on.status?.tooltip).toBe(`- config.yaml has a typo\n- ${GAP}`);
+    });
+
+    it("waits for an update, never green, when a version was left without Rigline", async () => {
+      const off = await run(BEHIND, 1);
+      expect(off.kind).toBe("behind");
+      expect(off.status).toMatchObject({ health: "idle", text: "Rigline: waiting for an update" });
+      const on = await run(BEHIND, 1, { alerts: true });
+      expect(on.status).toEqual({
+        health: "attention",
+        text: "Rigline: needs you",
+        tooltip: UNREAD,
+      });
+    });
+
+    it("needs you instead when the update it would wait for keeps failing (D145)", async () => {
+      const { status } = await run(BEHIND, 1, {
+        update: async () => ({ outcome: "failed", to: "2.5.0", reason: "npm exited 1" }),
+        memory: [ENGINE_FAILURE_KEY, "2.5.0"],
+      });
+      expect(status).toMatchObject({ health: "attention", text: "Rigline: needs you" });
+      expect(status?.tooltip).toContain("failed to move to 2.5.0 twice");
+    });
   });
 
   it("offers nothing when the engine refused and moved nothing", async () => {
@@ -785,23 +889,29 @@ describe("an engine named by rigline.enginePath (D94)", () => {
   });
 });
 
-describe("needsYou", () => {
-  it("reads the items under the report's Needs you heading, and nothing above it", () => {
+describe("reported", () => {
+  it("reads the items under each of the report's headings, and nothing above them", () => {
     const report = [
       "2.1.283: refreshed, 4 plugins",
       "  - a line that only looks like an item",
       "",
       "Reload the window to pick it up.",
       "",
+      "Waiting on a release:",
+      "  - 2.1.283: the anchor table does not resolve composer",
+      "",
       "Needs you:",
       "  - config.yaml has a key this Rigline does not read: plugns",
       '  - 2.1.283 refuses "clock": it needs the anchor footerSpacer,',
       "    which moved",
     ];
-    expect(needsYou(report)).toEqual([
-      "config.yaml has a key this Rigline does not read: plugns",
-      '2.1.283 refuses "clock": it needs the anchor footerSpacer, which moved',
-    ]);
+    expect(reported(report)).toEqual({
+      needs: [
+        "config.yaml has a key this Rigline does not read: plugns",
+        '2.1.283 refuses "clock": it needs the anchor footerSpacer, which moved',
+      ],
+      waiting: ["2.1.283: the anchor table does not resolve composer"],
+    });
   });
 
   it("reads the refusal the engine ended on, and not a wait that wears the same prefix", () => {
@@ -810,12 +920,15 @@ describe("needsYou", () => {
       "rigline: no Claude Code extension is installed",
       "",
     ];
-    expect(needsYou(lines)).toEqual(["no Claude Code extension is installed"]);
-    expect(needsYou(lines.slice(0, 1).concat("2.1.283: current"))).toEqual([]);
+    expect(reported(lines).needs).toEqual(["no Claude Code extension is installed"]);
+    expect(reported(lines.slice(0, 1).concat("2.1.283: current")).needs).toEqual([]);
   });
 
   it("reads nothing from a report that wants nobody", () => {
-    expect(needsYou(["2.1.283: current", "", "nothing moved since 2.1.282"])).toEqual([]);
+    expect(reported(["2.1.283: current", "", "nothing moved since 2.1.282"])).toEqual({
+      needs: [],
+      waiting: [],
+    });
   });
 });
 

@@ -80,6 +80,14 @@ That means something in the injected code threw during the webview's static impo
 immediately (see below), reload, then open the webview's developer tools console to see what
 failed before trying again.
 
+### What only a release can fix
+
+After a Claude Code update, a bundled plugin, an anchor or a host patch may stop holding. A user can
+do nothing about that, so the companion lists it in the **Rigline** output under *Waiting on a
+release* and stays green. To have the status item say *needs you* for it, turn on
+`rigline.maintainerAlerts` in VS Code's settings. It covers every profile, and Settings Sync carries
+it to your other machines.
+
 ## The checkout or the release
 
 Your machine runs one Rigline at a time, this checkout's build or the published release, and the

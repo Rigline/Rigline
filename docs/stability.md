@@ -112,10 +112,13 @@ Rigline out until you put it back.
   2.x accepts every invocation an earlier one did, and an earlier one refuses a flag it does not know
   rather than ignoring it. The commands that change or check the install — `install`, `check`,
   `update`, `add`, `remove`, `enable`, `disable`, `layout`'s edits, `layout apply` and `undo`,
-  `restore`, `uninstall` and `codegen --check` — exit 1 when something needs you and 0 when nothing does; for `check`, a version not injected
-  needs you, unless `rigline restore` is holding Rigline out, which it says instead. The reports —
-  `list`, `status`, `doctor`, `diff`, `layout presets`, `layout export` and a bare `layout` — exit 0
-  whenever they produced their report. A command that cannot run at all exits 1.
+  `restore`, `uninstall` and `codegen --check` — exit 1 when something needs you and 0 when nothing
+  does. What needs you is what you can put right on your own machine. What only a release can fix is
+  listed apart and exits 0, except a version of Claude Code left without Rigline, which exits 1. For
+  `check`, a version not injected needs you, unless `rigline restore` is holding Rigline out, which
+  it says instead. The reports — `list`, `status`, `doctor`, `diff`, `layout presets`, `layout
+  export` and a bare `layout` — exit 0 whenever they produced their report. A command that cannot run
+  at all exits 1.
 - **`rigline list --json`**, which prints JSON and nothing else on stdout, even on the run that
   installs the engine: `{ "v": 1, "plugins": [...] }`, each plugin with
   - `name`, and `version` or null;
@@ -130,8 +133,8 @@ Rigline out until you put it back.
   `can` and `why` are wording, like a report's.
 - **The companion, in every VS Code profile that has Claude Code.** `rigline install` and every
   command that injects put it there and keep it current, and `rigline uninstall` takes it out.
-- **The companion's command and settings:** *Rigline: Show Plugins*, `rigline.nodePath` and
-  `rigline.enginePath`.
+- **The companion's command and settings:** *Rigline: Show Plugins*, `rigline.nodePath`,
+  `rigline.enginePath` and `rigline.maintainerAlerts`.
 - **The backups beside Claude Code's bundles:** `webview/index.js.orig`, and `extension.js.orig` where
   a plugin patched the extension host. They are the undo when `rigline` itself will not run, as the
   [README](../README.md#if-the-panel-goes-blank) describes.

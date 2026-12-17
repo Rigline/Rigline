@@ -238,5 +238,9 @@ describe("the packed extension", () => {
     for (const setting of ["rigline.enginePath", "rigline.nodePath"]) {
       expect(manifest.contributes?.configuration?.properties?.[setting]?.scope).toBe("machine");
     }
+    // Off for everyone else, and set once for every profile and machine of whoever wants it (D153).
+    expect(
+      manifest.contributes?.configuration?.properties?.["rigline.maintainerAlerts"],
+    ).toMatchObject({ type: "boolean", default: false, scope: "application" });
   });
 });

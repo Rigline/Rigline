@@ -30,7 +30,7 @@ import { restoredAt } from "../inject/restored.ts";
 import { harvestAll } from "../layers/index.ts";
 import { RIGLINE_HOME_VARIABLE } from "../paths.ts";
 import { readBaseline, readGeneratedScan, writeBaseline } from "./baseline.ts";
-import { check, formatFlow, type UpdateOptions, update as updateFlow } from "./flow.ts";
+import { check, flowExit, formatFlow, type UpdateOptions, update as updateFlow } from "./flow.ts";
 
 /**
  * `update` without the stability sample's quarter of a second. Every fixture here is written by
@@ -206,7 +206,7 @@ describe("a host patch is not a person being needed", () => {
     });
 
     expect(report.versions[0]?.hostChanged).toBe(true);
-    expect(report.attention.filter((line) => !line.includes("anchor table"))).toEqual([]);
+    expect(report.attention).toEqual([]);
   });
 
   it("still says so where a person reads it", () => {
@@ -239,7 +239,7 @@ describe("a host patch that did not apply", () => {
       expect(report.versions[0]?.verdicts[0]?.refusal).toMatch(
         /^required host patch did not apply/,
       );
-      expect(report.attention.filter((line) => line.includes('refuses "strict"'))).toHaveLength(1);
+      expect(report.waiting.filter((line) => line.includes('refuses "strict"'))).toHaveLength(1);
       expect(formatFlow(report)).toContain("loading: none");
     }
   });
@@ -257,7 +257,7 @@ describe("a host patch that did not apply", () => {
     expect(verdict?.missingOptional).toEqual([
       "its host patch did not apply: anchor not found in the host bundle",
     ]);
-    expect(report.attention.some((line) => line.includes('"relaxed" loads without'))).toBe(true);
+    expect(report.waiting.some((line) => line.includes('"relaxed" loads without'))).toBe(true);
     expect(formatFlow(report)).toContain("loading: relaxed");
   });
 });
@@ -306,7 +306,7 @@ describe("check", () => {
     const verdict = report.versions[0]?.verdicts[0];
     expect(verdict?.plugin).toBe("needy");
     expect(verdict?.refusal).toBe("unknown class f00000.local3");
-    expect(report.attention.some((line) => line.includes('refuses "needy"'))).toBe(true);
+    expect(report.waiting.some((line) => line.includes('refuses "needy"'))).toBe(true);
   });
 
   it("reports the same identifier as a degradation when it was declared optional", () => {
@@ -320,7 +320,7 @@ describe("check", () => {
     const verdict = report.versions[0]?.verdicts[0];
     expect(verdict?.refusal).toBeNull();
     expect(verdict?.missingOptional).toEqual(["unknown class f00000.local3"]);
-    expect(report.attention.some((line) => line.includes("loads without"))).toBe(true);
+    expect(report.waiting.some((line) => line.includes("loads without"))).toBe(true);
   });
 
   it("counts raw class pairs, which are the dependencies no anchor-table fix can reach", () => {
@@ -343,9 +343,9 @@ describe("check", () => {
     };
     update({ ...options, payloadDir: payload() });
     const report = check(options);
-    // The synthetic bundle carries none of the curated anchors, so the anchor table is expected to
-    // be missing every one of them; that is the only thing here that should want a person.
-    expect(report.attention.filter((line) => !line.includes("anchor table"))).toEqual([]);
+    expect(report.attention).toEqual([]);
+    // The synthetic bundle carries none of the curated anchors, so the table misses every one.
+    expect(report.waiting).toEqual([expect.stringContaining("the anchor table does not resolve")]);
   });
 
   it("wants a person for a version that is not injected (W23)", () => {
@@ -497,18 +497,23 @@ describe("the report a person reads", () => {
     );
   });
 
-  it("ends with the reload, then what needs a person, last", () => {
+  it("ends with the reload, then what waits on a release, then what needs a person, last", () => {
+    const root = pluginRoot("needy", { classes: { f00000: ["local3"] } });
     const text = formatFlow(
       update({
         exts: [fixture({ drop: "local3" })],
         payloadDir: payload(),
         dir: tempDir("rigline-cwd-"),
         baselinePath: join(tempDir("rigline-home-"), "baseline.json"),
-        plugins: plugins(pluginRoot("needy", { classes: { f00000: ["local3"] } })),
+        plugins: { ...plugins(root), addedRoot: root },
       }),
     );
     const sections = text.split("\n\n");
-    expect(sections.at(-2)).toBe("Reload with Developer: Reload Webviews (current window only).");
+    expect(sections.at(-3)).toBe("Reload with Developer: Reload Webviews (current window only).");
+    // The companion reads these two headings as they are written here.
+    expect(sections.at(-2)).toMatch(
+      /^Waiting on a release:\n {2}- 2\.1\.270: the anchor table does not resolve/,
+    );
     expect(sections.at(-1)).toMatch(/^Needs you:\n {2}- 2\.1\.270 refuses "needy"/);
   });
 
@@ -578,6 +583,75 @@ describe("the report a person reads", () => {
         report.attention.filter((line) => line.includes("does not hold a token")),
       ).toHaveLength(1);
     }
+  });
+});
+
+/** Who can end it: the person at this machine, or whoever makes the next release (D153). */
+describe("what needs you, and what waits on a release", () => {
+  const options = () => ({
+    payloadDir: payload(),
+    dir: tempDir("rigline-cwd-"),
+    baselinePath: join(tempDir("rigline-home-"), "baseline.json"),
+  });
+
+  it("needs you for a plugin you added that is refused, naming what you can do", () => {
+    const added = pluginRoot("mine", { classes: { f00000: ["local3"] } });
+    const ours = pluginRoot("ours", { classes: { f00000: ["local3"] } });
+    const report = update({
+      ...options(),
+      exts: [fixture({ drop: "local3" })],
+      plugins: { roots: [added, ours], addedRoot: added, configPath: configWith([]) },
+    });
+    expect(report.attention).toEqual([
+      '2.1.270 refuses "mine": unknown class f00000.local3; `rigline update` may have a fix, and ' +
+        "`rigline disable mine` switches it off",
+    ]);
+    expect(report.waiting).toContain('2.1.270 refuses "ours": unknown class f00000.local3');
+    expect(flowExit(report)).toBe(1);
+  });
+
+  it("waits for a part a plugin you added loads without, since it loads", () => {
+    const added = pluginRoot("mine", { optional: { classes: { f00000: ["local3"] } } });
+    const report = update({
+      ...options(),
+      exts: [fixture({ drop: "local3" })],
+      plugins: { ...plugins(added), addedRoot: added },
+    });
+    expect(report.attention).toEqual([]);
+    expect(report.waiting.some((line) => line.includes('"mine" loads without'))).toBe(true);
+    expect(flowExit(report)).toBe(0);
+  });
+
+  it("needs you for an anchor only your anchors.json has, and waits for one of the table's", () => {
+    const path = anchorsFile({
+      anchors: {
+        myButton: {
+          module: "f99999",
+          local: "nope",
+          kind: "singleton",
+          description: "A button.",
+          why: "a guess that does not land",
+        },
+      },
+    });
+    const report = update({ ...options(), exts: [fixture()] });
+    expect(report.attention).toEqual([
+      `2.1.270: ${path} adds myButton, which this version does not resolve`,
+    ]);
+    expect(report.waiting).toEqual([expect.stringMatching(/does not resolve .*composer/)]);
+    expect(report.waiting.join("\n")).not.toContain("myButton");
+  });
+
+  it("exits 1 for a version left without Rigline, though nothing needs you", () => {
+    const unreadable = fixture({ version: "2.1.290" });
+    writeFileSync(join(unreadable, "webview", "index.js"), "var nothing=1;");
+    const report = update({ ...options(), exts: [unreadable] });
+    expect(report.attention).toEqual([]);
+    expect(flowExit(report)).toBe(1);
+
+    // One an earlier run injected keeps that injection, so nothing is left out (D104).
+    const versions = report.versions.map((v) => ({ ...v, injected: true }));
+    expect(flowExit({ ...report, versions })).toBe(0);
   });
 });
 
@@ -683,9 +757,7 @@ describe("update", () => {
 
     expect(report.versions[0]?.action).toBe("injected");
     expect(readFileSync(join(ext, "webview", "index.js"), "utf8")).toContain("rigline/pre.js");
-    expect(report.attention.some((line) => line.includes("unknown class f00000.local3"))).toBe(
-      true,
-    );
+    expect(report.waiting.some((line) => line.includes("unknown class f00000.local3"))).toBe(true);
     // Still baked, so the kernel refuses it by name and the probe can say why. A plugin quietly
     // absent from the panel is the outcome this avoids.
     const registry = readFileSync(join(ext, "webview", "rigline", "registry.js"), "utf8");
@@ -826,7 +898,7 @@ describe("a refused version (D104)", () => {
       "rigline/pre.js",
     );
     expect(existsSync(join(newer, "webview", "rigline"))).toBe(false);
-    expect(report.attention).toContainEqual(
+    expect(report.waiting).toContainEqual(
       expect.stringMatching(
         /^2\.1\.290 was not injected: Rigline cannot read this version of Claude Code, and needs an update for it \(classes: found 0 modules/,
       ),
@@ -931,7 +1003,7 @@ describe("a refused version (D104)", () => {
     });
 
     expect(report.versions.map((v) => v.refused?.kind ?? null)).toEqual([null, "unreadable"]);
-    expect(report.attention).toContainEqual(
+    expect(report.waiting).toContainEqual(
       expect.stringMatching(/^2\.1\.290: Rigline cannot read this version of Claude Code/),
     );
     expect(formatFlow(report)).toContain("2.1.290: not injected, Rigline cannot read it");

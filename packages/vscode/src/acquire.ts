@@ -81,6 +81,9 @@ export const LABEL = "the Rigline companion extension";
 /** An engine entry spawned in place of the acquired one, for developing Rigline (D94). */
 export const ENGINE_SETTING = "enginePath";
 
+/** Says *needs you* for what only a release can fix as well, for whoever makes the release (D153). */
+export const ALERTS_SETTING = "maintainerAlerts";
+
 /** The engine version this profile's last update failed to install, so a repeat is told (D145). */
 export const ENGINE_FAILURE_KEY = "rigline.engineFailure";
 
@@ -141,6 +144,8 @@ export type AcquireResult =
       readonly reload: Reload | null;
       readonly runner: Runner;
     }
+  /** A version of Claude Code has no Rigline in it until a release can read it (D153). */
+  | { readonly kind: "behind"; readonly reload: Reload | null; readonly runner: Runner }
   /** The engine ran and had nothing to inject into. Not a failure, and not a success either. */
   | { readonly kind: "waiting"; readonly engine: string; readonly runner: Runner }
   | { readonly kind: "no-node"; readonly message: string }
@@ -240,15 +245,20 @@ export async function acquireAndInject(options: AcquireOptions): Promise<Acquire
       return { kind: "attention", message, reload, runner };
     }
 
-    if (code !== 0) {
-      // Not "install failed": a non-zero exit means somebody is wanted, which a bundled plugin
-      // patching `extension.js` used to trigger on every single update having worked perfectly.
+    const { needs, waiting } = reported(said);
+    const reasons = [...(code === 0 ? [] : needs), ...(editor.flag(ALERTS_SETTING) ? waiting : [])];
+    if (code !== 0) editor.log(`the engine exited ${code}; what it said is above`);
+    if (reasons.length > 0) {
       // The tooltip says why itself, since it cannot point at the output the way a log line can.
-      const reasons = needsYou(said);
-      const message =
-        reasons.length === 0 ? `The engine exited ${code} without saying why.` : listed(reasons);
+      const message = listed(reasons);
       editor.status("attention", "Rigline: needs you", message);
-      editor.log(`the engine exited ${code}; what it said is above`);
+      return { kind: "attention", message, reload, runner };
+    }
+
+    if (code !== 0 && waiting.length === 0) {
+      // A crash, which is Rigline's bug and nothing a person can end.
+      const message = `The engine exited ${code} without saying why.`;
+      editor.status("attention", "Rigline: failed", message);
       return { kind: "attention", message, reload, runner };
     }
 
@@ -259,16 +269,31 @@ export async function acquireAndInject(options: AcquireOptions): Promise<Acquire
       return { kind: "attention", message: stuck, reload, runner };
     }
 
+    if (code !== 0) {
+      // Green would be false, since a panel has no Rigline in it (P8). After `stuck`, which says the
+      // release is not coming by itself.
+      editor.status(
+        "idle",
+        "Rigline: waiting for an update",
+        "This Rigline cannot read a version of Claude Code installed here, so that version's panel " +
+          "has no Rigline in it. Rigline updates itself, and puts itself back once a release can " +
+          "read it. There is nothing for you to do; the Rigline output has the rest.",
+      );
+      return { kind: "behind", reload, runner };
+    }
+
+    const also =
+      waiting.length === 0 ? "" : "\n\nThe Rigline output lists what waits on a release.";
     // A version patched behind this window must not look like steady state (D85).
     if (reason.kind === "moved") {
       editor.status(
         "ready",
         "Rigline: ready to restart",
         `Injected by engine ${engine.version} into the newly installed Claude Code. This window ` +
-          "keeps running the old one until you restart extensions or reload the window.",
+          `keeps running the old one until you restart extensions or reload the window.${also}`,
       );
     } else {
-      editor.status("ok", "Rigline", `Injected by engine ${engine.version}`);
+      editor.status("ok", "Rigline", `Injected by engine ${engine.version}${also}`);
     }
     return { kind: "injected", engine: engine.version, reload, runner };
   } catch (error) {
@@ -360,28 +385,40 @@ export interface SaveLayoutOptions extends ShowPluginsOptions {
 /** How the engine prints a problem a person has to fix, which is how a refusal reaches here. */
 const ENGINE_PROBLEM = "rigline: ";
 
+/** What the engine's report asks of the person, and what it says waits on a release (D153). */
+export interface Reported {
+  readonly needs: readonly string[];
+  readonly waiting: readonly string[];
+}
+
 /**
- * What the engine said a person is needed for: each item under its report's *Needs you* heading,
- * which is the report's last section, and the refusal it ended on, which is how a `restore` holding
- * Rigline out arrives (D111). Only the last line, since a wait on a lock wears the same prefix.
+ * The items under the report's two headings, which `formatFlow` writes in
+ * `packages/core/src/update/flow.ts`. The refusal the engine ended on is the person's too, which is
+ * how a `restore` holding Rigline out arrives (D111): only the last line, since a wait on a lock
+ * wears the same prefix.
  */
-export function needsYou(lines: readonly string[]): string[] {
-  const reasons: string[] = [];
-  let under = false;
+export function reported(lines: readonly string[]): Reported {
+  const needs: string[] = [];
+  const waiting: string[] = [];
+  let under: string[] | null = null;
   for (const line of lines) {
     if (line === "Needs you:") {
-      under = true;
-    } else if (under && line.trim() === "") {
-      under = false;
-    } else if (under && line.startsWith("  - ")) {
-      reasons.push(line.slice(4));
-    } else if (under && reasons.length > 0) {
-      reasons[reasons.length - 1] += ` ${line.trim()}`;
+      under = needs;
+    } else if (line === "Waiting on a release:") {
+      under = waiting;
+    } else if (under === null) {
+      continue;
+    } else if (line.trim() === "") {
+      under = null;
+    } else if (line.startsWith("  - ")) {
+      under.push(line.slice(4));
+    } else if (under.length > 0) {
+      under[under.length - 1] += ` ${line.trim()}`;
     }
   }
   const last = lines.findLast((line) => line.trim() !== "");
-  if (last?.startsWith(ENGINE_PROBLEM)) reasons.push(last.slice(ENGINE_PROBLEM.length));
-  return reasons;
+  if (last?.startsWith(ENGINE_PROBLEM)) needs.push(last.slice(ENGINE_PROBLEM.length));
+  return { needs, waiting };
 }
 
 /** At most five reasons, for a tooltip; the output has the rest. */

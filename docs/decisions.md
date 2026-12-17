@@ -711,6 +711,7 @@ blocking to report one plugin would cost every working plugin and the probe badg
 broken one. What blocks: the class harvest falling under its floor, or a failure in Rigline's own
 build or typecheck. The exit code is non-zero whenever a human is needed, including from `check`
 and `watch`. Narrowed by D104: a harvest under its floor blocks its own version, not the run.
+Amended by D153: what only a release can fix is listed apart, and does not make the exit non-zero.
 
 **D28. "Regressed" is named answers, not a percentage.** Does every declared identifier still exist,
 and does the repo still typecheck against the regenerated types. Roughly 6% of class names go
@@ -1858,7 +1859,7 @@ It asserts what the command *did* — payload written, four plugins baked, "inje
 not its exit code. A synthetic bundle carries none of the curated anchors, so every plugin's
 declaration check fails against it and `install` exits 1 to say a person is needed, which is D27
 working rather than a failure: a refused plugin is still copied, still baked, and never blocks the
-injection.
+injection. Since D153 that exits 0, and the test holds it to that.
 
 **D37. Byte-faithful I/O for every bundle read and write; LF in the repository, the platform's own
 convention in the working tree** (amended 2026-09-19, Leo). Text-mode I/O on Windows rewrites every
@@ -2485,6 +2486,8 @@ A host patch is a verdict, as the kernel treats it: a required patch that did no
 plugin, and an optional one is a gap. So an optional patch whose anchor Claude Code moves has every
 companion reading *needs you* until an engine release repairs it, as a missing optional dependency
 already does. An unreadable token file joins *Needs you*, since a person has to delete it.
+**Amended by D153:** refusals and gaps that wait on a release have their own section before *Needs
+you*, and nobody's companion reads *needs you* over them unless asked to.
 
 `rigline update` injects once, at the end, after every plugin has moved and the moves are printed.
 It is the engine's own `update` since D106, which places each plugin in-process and needs no signal;
@@ -2777,7 +2780,9 @@ version's bundle says nothing about another's.
   `UnfinishedExtensionError`, a `UserError`, so "payload is missing", which is Rigline's own build
   failing, still stops the run. Any other exception is a bug and keeps its stack.
 - A refused version is reported under *Needs you* with its reason, so the exit code is 1. The
-  companion then shows *needs you* and still makes its reload decision for the rest.
+  companion then shows *needs you* and still makes its reload decision for the rest. (Amended by
+  D153: one Rigline cannot read waits on a release, still at exit 1 where it was left without
+  Rigline.)
 - The baseline and `generated.ts` move only to the newest installed version, and stay put while it
   is refused. Moving them to the newest *readable* version would send an author's committed file
   backwards.
@@ -3102,6 +3107,8 @@ can make afterwards.
 
 **Amended by D143:** in 2.0, `install` and every injecting verb exit 1 where a profile's companion
 could not be made current.
+
+**Amended by D153:** what waits on a release no longer needs you, so it exits 0.
 
 **D116. A move of the engine is held to the Node that would run it (2026-09-29, Leo).** A minor
 release may drop a Node version (stability.md), and nothing read an engine's `engines.node` before
@@ -4552,3 +4559,45 @@ not seen. `cache-clock` shows `changed` as red, with the setting and the time th
 
 The gaps listed above for the derivation are closed by the record, apart from in doubt, which
 `changed` replaces.
+
+**D153. *Needs you* means the person reading it (2026-12-17, Leo).** The status item read *needs you*
+for anything wrong, and most of it was ours: of nine runs in one machine's logs that showed it, eight
+were `worktree`'s optional host patch not applying on 2.1.350. Every user was told they were needed,
+and nothing they could do would end it.
+
+A line needs you when you can end it on your own machine. Otherwise it waits on a release. The engine
+sorts each line where it writes it, since only it knows the cause, and the report prints both lists
+whatever anybody's settings say: *Waiting on a release*, then *Needs you*, still last (D98).
+
+- **Waiting:** a Claude Code version Rigline cannot read; an anchor the table does not resolve, or
+  resolves to several places, or could not count; a bundled plugin refused; any plugin loading
+  without an optional part, since it loads.
+- **Yours:** the files under `~/.rigline`, the Claude Code directories, a companion that could not be
+  installed, a version `check` finds not injected, and a plugin you added that is refused. Nothing
+  updates an added plugin unasked, so that line is all that says to run `rigline update`, and
+  `rigline disable` ends it where no update helps. It goes on showing until one of them does.
+
+**Exit 1 is for something that needs you, or a version left without Rigline.** So an anchor or an
+optional part that has gone exits 0, where it exited 1. A version Rigline cannot read still exits 1,
+which is how the companion tells it from the rest of what waits.
+
+**In the companion**, what waits leaves the status green, with a line in the tooltip. A version left
+without Rigline reads *Rigline: waiting for an update*, with no warning colour: green would be false
+(P8), and the companion takes the release by itself. An engine that keeps failing to update comes
+before it (D145), since then it does not. An engine that exits non-zero with no reason crashed, so it
+reads *Rigline: failed*.
+
+**`rigline.maintainerAlerts`**, off by default, makes what waits read *needs you* as well, for whoever
+makes the release. It is a VS Code setting because it changes the status item alone, and
+application-scoped so that it is set once for every profile and Settings Sync carries it between
+machines.
+
+Accepted: D145's *needs you* can be a bad release rather than the machine, and the companion cannot
+tell which. D146's registry check watches for the first.
+
+Rejected:
+
+- Sorting in the companion, by the lines' wording. A reworded line would change sides unseen.
+- The setting deciding what the engine prints or exits with. The log would then depend on it.
+
+**Amends D27, D98, D104 and D115**, as each says.

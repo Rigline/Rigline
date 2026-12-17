@@ -32,6 +32,8 @@ export type Level = "info" | "warn";
 export interface Editor {
   /** A `rigline.*` setting, or undefined when unset or blank. */
   setting(key: string): string | undefined;
+  /** Whether a `rigline.*` checkbox is ticked. */
+  flag(key: string): boolean;
   /**
    * Where VS Code put an installed extension, which is the one fact the companion has and the
    * engine cannot get for itself (D80). Undefined when the extension is not installed.

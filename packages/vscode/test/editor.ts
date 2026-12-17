@@ -35,6 +35,7 @@ export function stubEditor(over: StubOptions = {}): StubEditor {
 
   const editor: Editor = {
     setting: () => undefined,
+    flag: () => false,
     extensionPath: () => undefined,
     extensionActive: () => false,
     onExtensionsChanged: () => ({ dispose() {} }),

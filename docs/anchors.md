@@ -118,8 +118,8 @@ Every entry is named, per installed version, with what that version makes of it:
 `changes nothing` is the line that says an override has done its job and can be deleted: the shipped
 table has caught up. A refinement over an anchor that resolves anyway is a change, and says so.
 
-An override that *stops* an anchor resolving is called out under **Needs you**, and so is a file
-that will not parse. Neither ever blocks the install: a file that cannot be read is ignored
+An override that *stops* an anchor resolving is called out under **Needs you**, and so are an anchor
+you add that does not resolve and a file that will not parse. Neither ever blocks the install: a file that cannot be read is ignored
 entirely, a single bad entry is dropped and reported while the rest apply, and the plugins that do
 work are injected either way.
 

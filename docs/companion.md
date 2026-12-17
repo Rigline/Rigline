@@ -1,7 +1,8 @@
 # The companion extension
 
 The VS Code extension that puts Rigline back after Claude Code updates and saves what the panel
-changes. The argument is D76, D80 to D85, D99, D100 and D143 to D145 in [decisions.md](decisions.md);
+changes. The argument is D76, D80 to D85, D99, D100, D143 to D145 and D153 in
+[decisions.md](decisions.md);
 what the milestone that built it turned on is [history-m8.md](history-m8.md). This is the shape, for
 somebody about to change it.
 
@@ -141,9 +142,11 @@ when VS Code is started from a shell in one.
 | outcome | status item |
 | --- | --- |
 | no Claude Code installed | *Rigline: no Claude Code*, asked of the editor: `install` refuses with 1, and engines have exited 0, so the exit code is not trusted. |
-| the engine exits non-zero | *Rigline: needs you*, with what the engine listed under *Needs you*, or the refusal it ended on, in the tooltip. A person is wanted, but it may still have injected, so the reload decision runs anyway. |
+| the engine lists something under *Needs you*, or ends on a refusal | *Rigline: needs you*, with it in the tooltip. A person is wanted, but it may still have injected, so the reload decision runs anyway. |
+| the engine exits non-zero and gives no reason | *Rigline: failed*. It crashed. |
 | the new engine needs a newer Node | *Rigline: needs you*, having run the engine it has (D116). |
 | one engine version failed to install on this run and the last | *Rigline: needs you*, naming the version and the failure's first line, having run the engine it has (D145). A failure with no version, a registry not reached, and a held home lock are not counted, and a success forgets it. |
+| the engine exits non-zero, with lines only under *Waiting on a release* | *Rigline: waiting for an update*, with no warning colour. A version of Claude Code was left without Rigline, which a release mends and the companion takes by itself (D153). |
 | `moved` | *Rigline: ready to restart*. A new version is patched behind this window (D85). |
 | `start` | *Rigline*, green. |
 | anything throws | *Rigline: failed*, with the message. A run never rejects, since nobody would see it. |
@@ -151,6 +154,12 @@ when VS Code is started from a shell in one.
 Clicking any status that wants a person shows the **Rigline** output, which is where each says the
 rest. The commonest *needs you* is a `restore` still holding Rigline out (D111), which the tooltip
 names.
+
+**What waits on a release never reads *needs you*, unless `rigline.maintainerAlerts` is on** (D153).
+At exit 0 the status stays as it would be without it, and the tooltip says the output lists it. With
+the setting on, those lines are reasons like any other. It is read at each run, so a change shows at
+the next window start. `acquire.ts` reads the report's two headings as `flow.ts` writes them, and an
+engine from before D153 puts everything under *Needs you*.
 
 ## Keeping every profile current
 

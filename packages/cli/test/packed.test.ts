@@ -71,23 +71,6 @@ function run(
   }
 }
 
-/** The same, for a command whose non-zero exit is a verdict rather than a failure to run. */
-function attempt(
-  command: string,
-  args: readonly string[],
-  cwd: string,
-  env?: Readonly<Record<string, string>>,
-): { readonly stdout: string } {
-  try {
-    return { stdout: run(command, args, cwd, env) };
-  } catch (error) {
-    const text = (error as Error).message;
-    // A command that never started is still a failure: nothing it should have printed is there.
-    if (!text.includes("injected") && !text.includes("refreshed")) throw error;
-    return { stdout: text };
-  }
-}
-
 function pack(name: string): string {
   const dir = join(ROOT, "packages", name);
   const args = ["pack", "--pack-destination", work];
@@ -231,13 +214,9 @@ describe("the published tarballs, installed and run", () => {
     const cli = join(modules, "rigline", "dist", "index.js");
     expect(existsSync(cli)).toBe(true);
 
-    // The exit code is deliberately not asserted, and this is the one place that reads as a gap and
-    // is not. A synthetic bundle carries none of the curated anchors, so every plugin's declaration
-    // check fails against it and `install` exits 1 to say a person is needed — which is D27 working:
-    // a refused plugin is still copied, still baked, and never blocks the injection. What this tier
-    // is asking is whether the published artefact can do its job at all, and every line below is
-    // work that only happened because it could.
-    const { stdout: out } = attempt(process.execPath, [cli, "install", "--ext", ext], work, {
+    // A synthetic bundle carries none of the curated anchors, so bundled plugins are refused on it.
+    // Those wait on a release, so the exit is 0 and `run` does not throw (D153).
+    const out = run(process.execPath, [cli, "install", "--ext", ext], work, {
       RIGLINE_HOME: home,
     });
 

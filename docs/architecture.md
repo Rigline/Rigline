@@ -179,7 +179,7 @@ read, or one still being written, is refused and left as it was, and every other
 (D104). Only a failure in Rigline's own build stops the run.
 
 The report is written for whoever ran the command: a line per state, then what to reload, then
-*Needs you*, last (D98). What the installer logs per directory is `--verbose` only, and what moved
+*Waiting on a release*, then *Needs you*, last (D98, D153). What the installer logs per directory is `--verbose` only, and what moved
 since the baseline goes to `~/.rigline/drift.txt`, since the next install moves the baseline.
 
 `restore` is the inverse and the recovery path: copy both backups back, re-read to confirm the bytes
@@ -234,8 +234,9 @@ installs over (D143).
 **The companion** relies on the same acquisition, since it bundles the wrapper's `engine.ts` (D80),
 and on:
 
-- `install --companion`, whose exit code says only whether a person is wanted: what the window
-  needs is decided from the bytes (D82). The flag keeps it out after a `restore` (D111);
+- `install --companion`, whose exit code says only whether something needs the person or a version
+  was left without Rigline, and whose two headings say which (D153): what the window needs is decided
+  from the bytes (D82). The flag keeps it out after a `restore` (D111);
 - `companion-status PATH`, whose answer never changes within a major, since it is how a companion
   released before D144 becomes a new one (D99). While a `restore` holds it offers nothing,
   `carried: null` (D143);

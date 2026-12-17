@@ -12,6 +12,26 @@ it needs, its entry says so.
 
 ## Unreleased
 
+### Added
+
+- `rigline.maintainerAlerts`, a VS Code setting for whoever maintains Rigline, off by default: the
+  status item also says *needs you* for what only a release can fix.
+
+### Changed
+
+- *Rigline: needs you* now means there is something to put right on your own machine. What only a
+  release can fix, such as a bundled plugin's optional part a new Claude Code version breaks, is
+  listed under a heading of its own, *Waiting on a release*, in the report and the Rigline output,
+  and leaves the status item green.
+- `install`, `check` and every command that injects exit 0 when all they have to report waits on a
+  release, where they exited 1. They still exit 1 when something needs you, or when a version of
+  Claude Code was left without Rigline.
+- With a version of Claude Code that Rigline cannot read yet, the status item says *Rigline: waiting
+  for an update* rather than *needs you*, since Rigline updates itself. If Rigline's engine crashes,
+  it says *Rigline: failed*.
+- A plugin you added that a version of Claude Code breaks is reported with what you can do about it:
+  `rigline update`, or `rigline disable`.
+
 ### Fixed
 
 - `worktree`'s host patch applies again on Claude Code 2.1.350, where Rigline reported *its host

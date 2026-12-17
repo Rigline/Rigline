@@ -162,10 +162,21 @@ export interface FlowReport {
   /** Leftovers `install` removed, which only `--verbose` prints (D113). Empty from `check`. */
   readonly cleared: readonly string[];
   /**
-   * Why a person is needed, one line each. Empty means nothing here wants a human, which is the
-   * answer a watcher running unattended is looking for; anything else is a non-zero exit (D27).
+   * Why the person running this is needed, one line each: what they can end on their own machine
+   * (D153). Any is a non-zero exit (D27).
    */
   readonly attention: readonly string[];
+  /** What only a release can fix, Rigline's or a plugin's, one line each (D153). */
+  readonly waiting: readonly string[];
+}
+
+/**
+ * 1 when something needs the person, or a version Rigline cannot read was left without it; 0
+ * otherwise, whatever waits on a release (D115, D153).
+ */
+export function flowExit(report: FlowReport): number {
+  const leftOut = report.versions.some((v) => v.refused !== null && !v.injected);
+  return report.attention.length > 0 || leftOut ? 1 : 0;
 }
 
 export interface FlowOptions {
@@ -373,7 +384,12 @@ function checkHeld(options: FlowOptions): FlowReport {
       ext: h.ext,
       version: h.version,
       refused: null,
-      verdicts: pluginVerdicts(plugins, h.generated.tables, hostPatchOutcomes(h.ext, plugins)),
+      verdicts: pluginVerdicts(
+        plugins,
+        h.generated.tables,
+        hostPatchOutcomes(h.ext, plugins),
+        options.plugins?.addedRoot,
+      ),
       ...anchorReport(h.generated),
       anchorOverrides: anchorOverrideOutcomes(h.harvest.classes, overrides),
       action: null,
@@ -516,7 +532,7 @@ interface Settling {
   readonly unloaded: readonly string[];
 }
 
-/** The half both commands share: diff against the baseline, decide who needs a person, write. */
+/** The half both commands share: diff against the baseline, sort what is wrong (D153), write. */
 function settle(
   options: FlowOptions,
   overrides: AnchorOverrides,
@@ -548,6 +564,7 @@ function settle(
         ...overrides.problems,
         ...unloaded,
       ],
+      waiting: [],
     };
   }
 
@@ -564,31 +581,48 @@ function settle(
   // the entries that parsed have already been applied and the rest are simply not there (D44).
   const attention: string[] = [...configProblems, ...overrides.problems, ...unloaded];
   if (tokenProblem !== null) attention.push(tokenProblem);
+  const waiting: string[] = [];
   // A version not injected needs a person, unless `restore` is holding Rigline out on purpose.
   const heldOut =
     writeOptions === null ? restoredSince(options.restoredPath ?? riglinePaths().restored) : null;
 
   for (const version of versions) {
-    if (version.refused) attention.push(refusalLine(kind, version.version, version.refused));
+    if (version.refused) {
+      const theirs = version.refused.kind === "unreadable" ? waiting : attention;
+      theirs.push(refusalLine(kind, version.version, version.refused));
+    }
     for (const verdict of version.verdicts) {
       if (verdict.refusal) {
-        attention.push(`${version.version} refuses "${verdict.plugin}": ${verdict.refusal}`);
+        const line = `${version.version} refuses "${verdict.plugin}": ${verdict.refusal}`;
+        // Nothing updates an added plugin unasked, so this is the only thing that says to (D153).
+        if (verdict.added) {
+          attention.push(
+            `${line}; \`rigline update\` may have a fix, and \`rigline disable ${verdict.plugin}\` switches it off`,
+          );
+        } else waiting.push(line);
       }
       for (const gap of verdict.missingOptional) {
         // The gap is already a sentence, so it is joined with a dash rather than folded into one:
         // "loads without anchor X is not in this extension" is what folding gets you.
-        attention.push(
+        waiting.push(
           `${version.version}: "${verdict.plugin}" loads without one of its optional dependencies — ${gap}`,
         );
       }
     }
-    if (version.anchorsMissing.length > 0) {
+    // A name only the person's own file has is theirs to mend, and no release will.
+    const added = new Set(version.anchorOverrides.filter((o) => o.added).map((o) => o.name));
+    const ownMissing = version.anchorsMissing.filter((name) => added.has(name));
+    if (ownMissing.length > 0) {
+      attention.push(
+        `${version.version}: ${overrides.path} adds ${ownMissing.join(", ")}, which this version does not resolve`,
+      );
+    }
+    const missing = version.anchorsMissing.filter((name) => !added.has(name));
+    if (missing.length > 0) {
       // Against the table, never against a plugin (D44): one curated pair, fixed once, repairs
       // every plugin that used the name, and nothing else in the system can repair a plugin whose
       // author has not touched it.
-      attention.push(
-        `${version.version}: the anchor table does not resolve ${version.anchorsMissing.join(", ")}`,
-      );
+      waiting.push(`${version.version}: the anchor table does not resolve ${missing.join(", ")}`);
     }
     if (version.anchorsAmbiguous.length > 0) {
       // The repair is a refinement in the anchor table — `[role="combobox"]` and the like — not a
@@ -597,12 +631,12 @@ function settle(
       const named = version.anchorsAmbiguous
         .map((a) => `${a.name} (${a.sites} application sites)`)
         .join(", ");
-      attention.push(
+      waiting.push(
         `${version.version}: ${named} name one element each, and this version applies their classes in more than one place; the anchor table needs a refinement for each`,
       );
     }
     if (version.anchorsUnverified.length > 0) {
-      attention.push(
+      waiting.push(
         `${version.version}: the application-site count could not be taken for ${version.anchorsUnverified.join(", ")}, so nothing checked that each names one element`,
       );
     }
@@ -693,6 +727,7 @@ function settle(
     wrote,
     cleared,
     attention,
+    waiting,
   };
 }
 
@@ -705,7 +740,7 @@ function presetDirsFor(options: FlowOptions): PresetDirs {
   return options.presetDirs ?? { yours: riglinePaths().presets, shipped: bundledPresetsDir() };
 }
 
-/** A refused version, as the line under *Needs you* that says whose move it is. */
+/** A refused version, as the line that says whose move it is. */
 function refusalLine(kind: FlowReport["kind"], version: string, refused: Refusal): string {
   const lead = kind === "install" ? `${version} was not injected` : version;
   switch (refused.kind) {
@@ -800,7 +835,15 @@ function reloadLine(report: FlowReport): string {
   return "Nothing to reload: this run changed nothing in Claude Code.";
 }
 
-/** A plain-text report of one flow, ending with what to reload and then what needs a person (D98). */
+/** The companion reads both headings, in `reported`, `packages/vscode/src/acquire.ts`. */
+function listed(heading: "Needs you:" | "Waiting on a release:", lines: readonly string[]): string {
+  return [heading, ...lines.map((line) => `  - ${line}`)].join("\n");
+}
+
+/**
+ * A plain-text report of one flow, ending with what to reload, what waits on a release, and then
+ * what needs a person (D98, D153).
+ */
 export function formatFlow(report: FlowReport, options: FormatOptions = {}): string {
   const verbose = options.verbose ?? false;
   const lines: string[] = [];
@@ -876,8 +919,7 @@ export function formatFlow(report: FlowReport, options: FormatOptions = {}): str
 
   const sections = [lines.join("\n")];
   if (report.kind === "install") sections.push(options.reload ?? reloadLine(report));
-  if (report.attention.length > 0) {
-    sections.push(["Needs you:", ...report.attention.map((line) => `  - ${line}`)].join("\n"));
-  }
+  if (report.waiting.length > 0) sections.push(listed("Waiting on a release:", report.waiting));
+  if (report.attention.length > 0) sections.push(listed("Needs you:", report.attention));
   return sections.filter((section) => section !== "").join("\n\n");
 }

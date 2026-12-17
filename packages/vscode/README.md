@@ -51,11 +51,16 @@ how to ask for one.
 - **`rigline.enginePath`** — for developing Rigline: an engine entry to run in place of the one
   this extension installs, never updated. `rigline install`, run from a checkout, prints the line to
   set. Leave it blank.
+- **`rigline.maintainerAlerts`** — for maintaining Rigline: also say *needs you* for what only a
+  release can fix. Off by default. Set once, it holds in every profile, and Settings Sync carries it.
 
 ## Commands
 
 - **Rigline: Show Plugins** — every plugin, in load order, in the **Rigline** output.
 
-The status bar item says how the last run went. When it wants you, its tooltip says why, and
-clicking it shows the **Rigline** output. When it reads *reload to apply*, clicking it offers the
+The status bar item says how the last run went. When it reads *needs you*, there is something to put
+right on this machine: its tooltip says what, and clicking it shows the **Rigline** output. What only
+a release can fix is listed in that output, under *Waiting on a release*, and is nothing for you to
+do. *Waiting for an update* means Rigline cannot read your version of Claude Code yet, and will put
+itself back once a release can. When it reads *reload to apply*, clicking it offers the
 reload again.

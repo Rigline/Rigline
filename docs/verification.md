@@ -512,10 +512,10 @@ costs about seven seconds of fixed overhead on Windows to test npm's own prefix 
 npm's business rather than ours.
 
 It asserts what the command *did* — the payload beside the bundle, the four plugins baked into
-`registry.js` with their entry files present, "injected" printed — and deliberately not its exit
-code. A synthetic bundle carries none of the curated anchors, so every plugin's declaration check
-fails against it and `install` exits 1 to say a person is needed. That is D27 working rather than a
-failure: a refused plugin is still copied, still baked, and never blocks the injection.
+`registry.js` with their entry files present, "injected" printed — and that it exited 0. A synthetic
+bundle carries none of the curated anchors, so bundled plugins are refused on it, which waits on a
+release and needs nobody (D153). A refused plugin is still copied, still baked, and never blocks the
+injection (D27).
 
 It runs under `pnpm test` with everything else, and costs about a second. A script of its own and a
 fifth CI step would buy a faster inner loop and give up the one property it exists for — a check

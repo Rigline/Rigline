@@ -98,7 +98,7 @@ the patch.
 
 `install` and `check` report both as the kernel reads them: a required patch that did not apply as
 its plugin refused, an optional one as a gap in a plugin that still loads. Either one appears under
-*Needs you* (D98).
+*Waiting on a release*, except that a plugin the person added is refused under *Needs you* (D153).
 
 ## Carried, not derived
 
