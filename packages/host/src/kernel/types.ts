@@ -42,12 +42,16 @@ export interface PluginRecord {
   readonly elements: Elements;
   /** Why a declared host patch stops this plugin loading, or null. Settled by the injector. */
   readonly patchRefusal: string | null;
+  /** Whether the person added it, so its refusal is theirs to end rather than a release's (D153). */
+  readonly added: boolean;
   /** Position in the registry: the order mounts sharing an anchor appear in and rewriters compose in. */
   readonly order: number;
 }
 
 export interface Kernel {
   readonly tables: IdentifierTables;
+  /** The anchors the person's `anchors.json` names, whose failure to resolve is theirs (D153). */
+  readonly overridden: readonly string[];
   readonly surface: Surface;
   readonly bus: Bus;
   readonly react: ReactBridge;

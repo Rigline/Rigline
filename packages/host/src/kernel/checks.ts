@@ -45,32 +45,45 @@ import {
  */
 export const HOST = RIGLINE;
 
-/** One check, as a contributor hands it over. */
+/**
+ * What a host check may answer. `waiting` is not working, and only a release mends it, which the
+ * install already said: listed, and never counted on the pill (D153). Not a plugin's to answer.
+ */
+export type HostVerdict = Verdict | "waiting";
+
+/** A host check's answer. */
+export interface HostCheckVerdict {
+  readonly verdict: HostVerdict;
+  readonly detail?: string;
+}
+
+/** One host check. */
 export interface Check {
   readonly name: string;
-  run(): CheckVerdict;
+  run(): HostCheckVerdict;
 }
 
 /** One check, run. `detail` is always a string here; a contributor may omit it. */
 export interface CheckResult {
   readonly contributor: string;
   readonly name: string;
-  readonly verdict: Verdict;
+  readonly verdict: HostVerdict;
   readonly detail: string;
 }
 
-/** One contributor's lines, and how many of them are failing. */
+/** One contributor's lines, and how many of them are failing, and waiting on a release. */
 export interface CheckGroup {
   readonly contributor: string;
   readonly results: readonly CheckResult[];
   readonly failing: number;
+  readonly waiting: number;
 }
 
 export interface CheckService {
   /** Register one check. The teardown removes it, and is what a disabled plugin's checks go through. */
   add(contributor: string, name: string, run: () => CheckVerdict): Teardown;
-  /** Register several at once, under one contributor. One teardown removes them all. */
-  addAll(contributor: string, checks: readonly Check[]): Teardown;
+  /** Register the host's, several at once. One teardown removes them all. */
+  addHost(checks: readonly Check[]): Teardown;
   /** Run every check now, grouped: the host's first, then contributors in the order they first appeared. */
   run(): readonly CheckGroup[];
 }
@@ -78,10 +91,10 @@ export interface CheckService {
 interface Entry {
   readonly contributor: string;
   readonly name: string;
-  readonly run: () => CheckVerdict;
+  readonly run: () => HostCheckVerdict;
 }
 
-const VERDICTS: readonly Verdict[] = ["pass", "fail", "n/a"];
+const VERDICTS: readonly HostVerdict[] = ["pass", "fail", "n/a"];
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -106,13 +119,15 @@ function message(e: unknown): string {
  */
 function runOne(entry: Entry): CheckResult {
   const { contributor, name } = entry;
-  let answer: CheckVerdict;
+  let answer: HostCheckVerdict;
   try {
     answer = entry.run();
   } catch (e) {
     return { contributor, name, verdict: "fail", detail: `check threw: ${message(e)}` };
   }
-  if (!answer || typeof answer !== "object" || !VERDICTS.includes(answer.verdict)) {
+  const known = (verdict: HostVerdict): boolean =>
+    VERDICTS.includes(verdict) || (verdict === "waiting" && contributor === HOST);
+  if (!answer || typeof answer !== "object" || !known(answer.verdict)) {
     return {
       contributor,
       name,
@@ -131,7 +146,7 @@ export function createCheckService(): CheckService {
     if (i !== -1) entries.splice(i, 1);
   }
 
-  function add(contributor: string, name: string, run: () => CheckVerdict): Teardown {
+  function add(contributor: string, name: string, run: () => HostCheckVerdict): Teardown {
     const entry: Entry = { contributor, name, run };
     entries.push(entry);
     return () => remove(entry);
@@ -139,8 +154,8 @@ export function createCheckService(): CheckService {
 
   return {
     add,
-    addAll(contributor, checks) {
-      const offs = checks.map((check) => add(contributor, check.name, () => check.run()));
+    addHost(checks) {
+      const offs = checks.map((check) => add(HOST, check.name, () => check.run()));
       return () => {
         for (const off of offs) off();
       };
@@ -162,11 +177,9 @@ export function createCheckService(): CheckService {
       const names = [...groups.keys()].sort((a, b) => (a === HOST ? -1 : b === HOST ? 1 : 0));
       return names.map((contributor) => {
         const results = groups.get(contributor) as CheckResult[];
-        return {
-          contributor,
-          results,
-          failing: results.filter((r) => r.verdict === "fail").length,
-        };
+        const count = (verdict: HostVerdict): number =>
+          results.filter((r) => r.verdict === verdict).length;
+        return { contributor, results, failing: count("fail"), waiting: count("waiting") };
       });
     },
   };
@@ -181,6 +194,7 @@ export function createCheckService(): CheckService {
  */
 export function kernelChecks(kernel: Kernel): readonly Check[] {
   const d: Diagnostics = kernel.diagnostics;
+  const added = new Set(kernel.plugins.filter((p) => p.added).map((p) => p.name));
   return [
     {
       name: "surface",
@@ -201,7 +215,7 @@ export function kernelChecks(kernel: Kernel): readonly Check[] {
     },
     { name: "replay buffer sealed", run: () => bufferSealedVerdict(d.bufferSealed, d.buffered) },
     { name: "tables loaded", run: () => tablesLoadedVerdict(d.identifiersFor) },
-    { name: "every plugin loaded", run: () => pluginStatusVerdict(d.plugins) },
+    { name: "every plugin loaded", run: () => pluginStatusVerdict(d.plugins, added) },
     { name: "no host errors", run: () => hostErrorsVerdict(d.errors) },
     { name: "React renderer injected", run: () => reactVerdict(d.react) },
     { name: "elements are placed", run: () => elementsVerdict(d.bufferSealed, elements(kernel)) },

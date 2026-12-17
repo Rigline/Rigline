@@ -92,6 +92,21 @@ describe("grouping and order", () => {
     ]);
   });
 
+  // Not working, and a release's to mend, which the install already said: listed, never red (D153).
+  it("counts what waits on a release apart from what is failing, and only the host's", () => {
+    const waiting = () => ({ verdict: "waiting" as const, detail: "worktreePill" });
+    const checks = createCheckService();
+    checks.addHost([
+      { name: "anchors", run: waiting },
+      { name: "bad", run: fail },
+    ]);
+    checks.add("probe", "not a plugin's to answer", waiting as never);
+    expect(checks.run().map((g) => [g.contributor, g.failing, g.waiting])).toEqual([
+      [HOST, 1, 1],
+      ["probe", 1, 0],
+    ]);
+  });
+
   it("returns nothing at all when nothing has been contributed", () => {
     expect(createCheckService().run()).toEqual([]);
   });
@@ -106,9 +121,9 @@ describe("removal", () => {
     expect(checks.run().map((g) => g.contributor)).toEqual([HOST]);
   });
 
-  it("removes every check a contributor added at once through addAll", () => {
+  it("removes every check the host added at once", () => {
     const checks = createCheckService();
-    const off = checks.addAll("probe", [
+    const off = checks.addHost([
       { name: "a", run: pass },
       { name: "b", run: pass },
     ]);

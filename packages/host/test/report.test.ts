@@ -4,7 +4,13 @@
  */
 import { describe, expect, it } from "vitest";
 import type { CheckGroup } from "../src/kernel/checks.ts";
-import { formatGroups, formatLine, formatReport, type ReportFacts } from "../src/shell/report.ts";
+import {
+  formatGroups,
+  formatLine,
+  formatReport,
+  type ReportFacts,
+  summary,
+} from "../src/shell/report.ts";
 
 /** One group, as the registry hands it back. */
 function group(
@@ -15,10 +21,11 @@ function group(
     contributor,
     results: results.map((r) => ({ contributor, ...r })),
     failing: results.filter((r) => r.verdict === "fail").length,
+    waiting: results.filter((r) => r.verdict === "waiting").length,
   };
 }
 
-const line = (name: string, verdict: "pass" | "fail" | "n/a", detail = "") => ({
+const line = (name: string, verdict: "pass" | "fail" | "n/a" | "waiting", detail = "") => ({
   name,
   verdict,
   detail,
@@ -29,6 +36,7 @@ describe("formatLine", () => {
     expect(formatLine(line("x", "pass", "ok"))).toBe("PASS  x — ok");
     expect(formatLine(line("y", "fail", "broken"))).toBe("FAIL  y — broken");
     expect(formatLine(line("z", "n/a", "not yet"))).toBe("N/A   z — not yet");
+    expect(formatLine(line("w", "waiting", "gone"))).toBe("WAIT  w — gone");
   });
 
   it("omits the dash and detail when there is none", () => {
@@ -63,6 +71,15 @@ describe("formatGroups", () => {
 
   it("says so rather than rendering nothing when no check has been contributed", () => {
     expect(formatGroups([])).toBe("(no checks registered)");
+  });
+});
+
+describe("summary", () => {
+  it("says what is failing, else what waits on a release, else that all pass", () => {
+    const waits = group("rigline", line("a", "waiting"), line("b", "pass"));
+    expect(summary([waits, group("probe", line("c", "fail"))])).toBe("1 failing");
+    expect(summary([waits])).toBe("1 waiting on a release");
+    expect(summary([group("rigline", line("b", "pass"), line("d", "n/a"))])).toBe("all pass");
   });
 });
 

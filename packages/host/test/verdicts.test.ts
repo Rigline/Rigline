@@ -146,6 +146,21 @@ describe("pluginStatusVerdict", () => {
     expect(result.detail).toContain("c error: setup() threw");
   });
 
+  it("waits for a bundled plugin refused, and fails for one the person added (D153)", () => {
+    const refused = { name: "b", status: "refused", reason: "anchor gone" } as const;
+    expect(pluginStatusVerdict([refused])).toEqual({
+      verdict: "waiting",
+      detail: "b refused: anchor gone",
+    });
+    expect(pluginStatusVerdict([refused], new Set(["b"])).verdict).toBe("fail");
+    // What broke while loading is news the install did not have, whoever's plugin it is.
+    const broke = { name: "c", status: "error", reason: "setup() threw" } as const;
+    expect(pluginStatusVerdict([refused, broke])).toEqual({
+      verdict: "fail",
+      detail: "b refused: anchor gone; c error: setup() threw",
+    });
+  });
+
   it("passes vacuously with no plugins", () => {
     expect(pluginStatusVerdict([]).verdict).toBe("pass");
   });
@@ -235,14 +250,20 @@ describe("anchorsResolveVerdict", () => {
 
   // The repair path starts at this line: an entry that stopped resolving is the shipped table
   // having expired for this version, and ~/.rigline/anchors.json fixes it without a release (D44).
-  it("fails and names the anchors that did not, with the harvest's own reason", () => {
+  it("waits on a release, naming the anchors that did not, with the harvest's own reason", () => {
     const result = anchorsResolveVerdict(
       { modelPill: "modelPill_a", footerSpacer: null },
       { footerSpacer: "no module defines it" },
     );
-    expect(result.verdict).toBe("fail");
+    expect(result.verdict).toBe("waiting");
     expect(result.detail).toContain("1 of 2");
     expect(result.detail).toContain("footerSpacer (no module defines it)");
+  });
+
+  it("fails where the person's own anchors.json names one that does not resolve (D153)", () => {
+    const gone = { modelPill: null, mine: null };
+    expect(anchorsResolveVerdict(gone, {}, ["mine"]).verdict).toBe("fail");
+    expect(anchorsResolveVerdict(gone, {}, ["composer"]).verdict).toBe("waiting");
   });
 
   it("caps the naming at three and counts the rest", () => {
@@ -604,6 +625,14 @@ describe("elementsVerdict", () => {
     ).toEqual({
       verdict: "fail",
       detail: 'p/b: declared, and setup never bound it; q/c: anchor "x" is not in this extension',
+    });
+  });
+
+  it("waits for one with nowhere to go in this version, which its plugin loads without", () => {
+    const gone = { name: "q/c", state: "unavailable", detail: "anchor gone" } as const;
+    expect(elementsVerdict(true, [placed, gone])).toEqual({
+      verdict: "waiting",
+      detail: "q/c: anchor gone",
     });
   });
 

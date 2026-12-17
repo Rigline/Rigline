@@ -7,7 +7,7 @@ import { copyText, MenuItem, Submenu, useFlash, useStore } from "@rigline/plugin
 import type { ReactNode } from "react";
 import type { Diagnostics } from "../kernel/bridge.ts";
 import type { CheckGroup } from "../kernel/checks.ts";
-import { formatGroups, formatReport, reportFacts } from "./report.ts";
+import { formatGroups, formatReport, reportFacts, summary } from "./report.ts";
 
 /** The submenu, bound to the shell's check run, for the shell to add as its own menu entry. */
 export function diagnosticsMenu(
@@ -18,9 +18,8 @@ export function diagnosticsMenu(
   return function DiagnosticsMenu() {
     const run = useStore(groups);
     const [flash, showFlash] = useFlash();
-    const failing = run.reduce((total, group) => total + group.failing, 0);
     return (
-      <Submenu label="Diagnostics" description={failing > 0 ? `${failing} failing` : "all pass"}>
+      <Submenu label="Diagnostics" description={summary(run)}>
         <MenuItem
           label="Copy report"
           description="Versions, peaks, plugins and the previous run"

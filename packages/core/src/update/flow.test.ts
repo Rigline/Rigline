@@ -597,9 +597,10 @@ describe("what needs you, and what waits on a release", () => {
   it("needs you for a plugin you added that is refused, naming what you can do", () => {
     const added = pluginRoot("mine", { classes: { f00000: ["local3"] } });
     const ours = pluginRoot("ours", { classes: { f00000: ["local3"] } });
+    const ext = fixture({ drop: "local3" });
     const report = update({
       ...options(),
-      exts: [fixture({ drop: "local3" })],
+      exts: [ext],
       plugins: { roots: [added, ours], addedRoot: added, configPath: configWith([]) },
     });
     expect(report.attention).toEqual([
@@ -608,6 +609,10 @@ describe("what needs you, and what waits on a release", () => {
     ]);
     expect(report.waiting).toContain('2.1.270 refuses "ours": unknown class f00000.local3');
     expect(flowExit(report)).toBe(1);
+    // And the panel is told which is which, so its pill sorts them the same way.
+    const registry = readFileSync(join(ext, "webview", "rigline", "registry.js"), "utf8");
+    expect(registry).toMatch(/"name":"mine".*"added":true/);
+    expect(registry).toMatch(/"name":"ours".*"added":false/);
   });
 
   it("waits for a part a plugin you added loads without, since it loads", () => {
@@ -634,10 +639,14 @@ describe("what needs you, and what waits on a release", () => {
         },
       },
     });
-    const report = update({ ...options(), exts: [fixture()] });
+    const ext = fixture();
+    const report = update({ ...options(), exts: [ext], plugins: plugins(pluginRoot("fine", {})) });
     expect(report.attention).toEqual([
       `2.1.270: ${path} adds myButton, which this version does not resolve`,
     ]);
+    expect(readFileSync(join(ext, "webview", "rigline", "registry.js"), "utf8")).toContain(
+      'overridden = ["myButton"]',
+    );
     expect(report.waiting).toEqual([expect.stringMatching(/does not resolve .*composer/)]);
     expect(report.waiting.join("\n")).not.toContain("myButton");
   });

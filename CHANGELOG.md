@@ -31,6 +31,9 @@ it needs, its entry says so.
   it says *Rigline: failed*.
 - A plugin you added that a version of Claude Code breaks is reported with what you can do about it:
   `rigline update`, or `rigline disable`.
+- The `RIG` pill no longer turns red for what only a release can fix and `install` has already
+  reported: an anchor that does not resolve, a bundled plugin refused, or an element with nowhere to
+  go. *Diagnostics* lists them as `WAIT`. It is still red for anything else that is not working.
 
 ### Fixed
 

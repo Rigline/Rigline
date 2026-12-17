@@ -616,6 +616,10 @@ export function install(ext: string, options: InstallOptions): InstallReport {
         settings.settings,
         { model: config.model, editor: config.editor },
         save?.token ? broadcastName(save.token) : null,
+        {
+          ...(addedRoot === undefined ? {} : { addedRoot }),
+          overridden: options.anchors?.names ?? [],
+        },
       ),
     );
     if (writeIfChanged(join(state.payloadDir, "registry.js"), baked)) wrotePayload = true;

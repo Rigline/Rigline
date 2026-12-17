@@ -11,6 +11,7 @@
  * so that a plugin's failure and the host's failure are attributable to different lines.
  */
 import type { CheckVerdict } from "@rigline/plugin-api/internal";
+import type { HostCheckVerdict } from "./checks.ts";
 
 /** One plugin's status, as far as the plugin check needs it. */
 export interface PluginStatusLike {
@@ -70,18 +71,22 @@ export function tablesLoadedVerdict(identifiersFor: string | null): CheckVerdict
 /**
  * Every plugin in the registry loaded or was legitimately inactive. There is no list of expected
  * refusals here (D17): the fixtures that exist to be refused are never installed, so any `refused`
- * or `error` entry names a real problem.
+ * or `error` entry names a real problem. A bundled plugin refused waits on a release, as the install
+ * said (D153); one the person added, or any that broke while loading, fails.
  *
  * A loaded plugin missing an optional declaration rides along in the pass line, because nothing
  * else says so. It is not a failure — the plugin works, and going without is what optional means
  * (D41) — but it is the reason one of its decorations is not on screen, and a person looking for
  * that decoration has no other way to find out.
  */
-export function pluginStatusVerdict(plugins: readonly PluginStatusLike[]): CheckVerdict {
+export function pluginStatusVerdict(
+  plugins: readonly PluginStatusLike[],
+  added: ReadonlySet<string> = new Set(),
+): HostCheckVerdict {
   const bad = plugins.filter((p) => p.status === "refused" || p.status === "error");
   if (bad.length > 0) {
     return {
-      verdict: "fail",
+      verdict: bad.some((p) => p.status === "error" || added.has(p.name)) ? "fail" : "waiting",
       detail: bad.map((p) => `${p.name} ${p.status}${p.reason ? `: ${p.reason}` : ""}`).join("; "),
     };
   }
@@ -129,16 +134,24 @@ export interface ElementLike {
 
 /**
  * Every declared element is bound, and every one with a default has somewhere to go (D90). Until the
- * plugins have loaded, an unbound element is only one whose `setup` has not run yet.
+ * plugins have loaded, an unbound element is only one whose `setup` has not run yet. Nowhere to go is
+ * an optional part this version lacks, which waits on a release as the install said (D153); never
+ * bound is the plugin's bug.
  */
-export function elementsVerdict(sealed: boolean, elements: readonly ElementLike[]): CheckVerdict {
+export function elementsVerdict(
+  sealed: boolean,
+  elements: readonly ElementLike[],
+): HostCheckVerdict {
   if (elements.length === 0) {
     return { verdict: "n/a", detail: "no plugin here declares an element" };
   }
   if (!sealed) return { verdict: "n/a", detail: "plugins are still loading" };
   const bad = elements.filter((e) => e.state === "unbound" || e.state === "unavailable");
   if (bad.length > 0) {
-    return { verdict: "fail", detail: bad.map((e) => `${e.name}: ${e.detail}`).join("; ") };
+    return {
+      verdict: bad.some((e) => e.state === "unbound") ? "fail" : "waiting",
+      detail: bad.map((e) => `${e.name}: ${e.detail}`).join("; "),
+    };
   }
   const count = (state: ElementLike["state"]): number =>
     elements.filter((e) => e.state === state).length;
@@ -168,10 +181,10 @@ export function reactVerdict(react: {
  * Every anchor in the curated table resolved against this extension.
  *
  * The table is Rigline's claim about a version, and an entry that does not resolve is that claim
- * having expired — which is a failure of ours, not of whoever is reading the panel. It is named
- * here because naming it is the whole repair path: `~/.rigline/anchors.json` overrides one entry
- * without waiting for a release (D44), and [anchors.md](../../../../docs/anchors.md) is written for
- * the person who has just read this line.
+ * having expired, which waits on a release (D153). It is named here because naming it is the whole
+ * repair path: `~/.rigline/anchors.json` overrides one entry without waiting (D44), and
+ * [anchors.md](../../../../docs/anchors.md) is written for the person who has just read this line.
+ * One the person's file already names is theirs, and fails: their entry is not doing its job.
  *
  * Which plugin goes without as a result is a different question, answered by the plugin check's
  * optional-declaration tail. This one is about the table.
@@ -179,7 +192,8 @@ export function reactVerdict(react: {
 export function anchorsResolveVerdict(
   anchors: Readonly<Record<string, string | null>>,
   unresolved: Readonly<Record<string, string>>,
-): CheckVerdict {
+  overridden: readonly string[] = [],
+): HostCheckVerdict {
   const names = Object.keys(anchors);
   const gone = names.filter((name) => !anchors[name]).sort();
   if (names.length === 0) return { verdict: "fail", detail: "the anchor table is empty" };
@@ -190,7 +204,7 @@ export function anchorsResolveVerdict(
     .join("; ");
   const more = gone.length > 3 ? `, and ${gone.length - 3} more` : "";
   return {
-    verdict: "fail",
+    verdict: gone.some((name) => overridden.includes(name)) ? "fail" : "waiting",
     detail: `${names.length - gone.length} of ${names.length}: ${named}${more}`,
   };
 }

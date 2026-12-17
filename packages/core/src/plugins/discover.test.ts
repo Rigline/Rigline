@@ -478,6 +478,26 @@ describe("bakeRegistry", () => {
     expect(source).not.toContain('"name":"beta"');
   });
 
+  it("says which plugins the person added, and which anchors their file names (D153)", () => {
+    const [home, bundled] = [tempDir(), tempDir()];
+    writePlugin(home, "mine");
+    writePlugin(bundled, "ours");
+    const source = bakeRegistry(
+      discoverPlugins([home, bundled]),
+      [],
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { addedRoot: home, overridden: ["composer"] },
+    );
+    expect(source).toMatch(/"name":"mine".*"added":true/);
+    expect(source).toMatch(/"name":"ours".*"added":false/);
+    expect(source).toContain('export const overridden = ["composer"];');
+  });
+
   it("records a patch refusal for a plugin whose required patch failed", () => {
     const root = tempDir();
     writePlugin(root, "sample");

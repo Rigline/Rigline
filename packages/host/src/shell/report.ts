@@ -4,11 +4,18 @@
  */
 import type { Surface } from "@rigline/plugin-api/internal";
 import type { Diagnostics } from "../kernel/bridge.ts";
-import type { CheckGroup, CheckResult } from "../kernel/checks.ts";
+import type { CheckGroup, CheckResult, HostVerdict } from "../kernel/checks.ts";
+
+const TAG: Readonly<Record<HostVerdict, string>> = {
+  pass: "PASS",
+  fail: "FAIL",
+  "n/a": "N/A ",
+  waiting: "WAIT",
+};
 
 /** One line of the panel: the verdict tag, the check's name, and its detail. */
 export function formatLine(check: Pick<CheckResult, "name" | "verdict" | "detail">): string {
-  const tag = check.verdict === "pass" ? "PASS" : check.verdict === "fail" ? "FAIL" : "N/A ";
+  const tag = TAG[check.verdict];
   return check.detail.length > 0
     ? `${tag}  ${check.name} — ${check.detail}`
     : `${tag}  ${check.name}`;
@@ -31,6 +38,13 @@ export function formatGroups(groups: readonly CheckGroup[]): string {
     for (const line of group.results) out.push(`  ${formatLine(line)}`);
   }
   return out.length > 0 ? out.join("\n") : "(no checks registered)";
+}
+
+/** What the menu entry says before it is opened: the pill's count, else what waits (D153). */
+export function summary(groups: readonly CheckGroup[]): string {
+  const total = (of: "failing" | "waiting"): number => groups.reduce((n, g) => n + g[of], 0);
+  if (total("failing") > 0) return `${total("failing")} failing`;
+  return total("waiting") > 0 ? `${total("waiting")} waiting on a release` : "all pass";
 }
 
 /** Everything the copied report carries beyond the check lines (D53). */

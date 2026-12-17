@@ -33,6 +33,8 @@ const PAYLOAD_FILES = ["pre.js", "post.js"] as const;
 
 export interface FixturePlugin {
   readonly name: string;
+  /** Whether the person added it, as `install` would bake it (D153). Bundled when absent. */
+  readonly added?: boolean;
   /** An ES module source string: no build step, since none of these need one. */
   readonly source: string;
   /** The manifest fields the registry needs; `uses` keys not given default to their empty value. */
@@ -113,6 +115,7 @@ export function preparePayload(dir: string, options: PreparePayloadOptions): voi
     },
     elements: plugin.manifest.elements ?? {},
     patchRefusal: null,
+    added: plugin.added ?? false,
   }));
   const registrySource = `// Written by @rigline/harness's preparePayload for one test run. Do not edit.
 export const plugins = ${JSON.stringify(plugins, null, 2)};
@@ -125,6 +128,7 @@ export const settings = ${JSON.stringify(options.settings ?? {})};
 export const model = ${JSON.stringify(options.model ?? null)};
 export const editor = ${JSON.stringify(options.editor ?? null)};
 export const broadcast = ${JSON.stringify(options.broadcast ?? null)};
+export const overridden = ${JSON.stringify(Object.keys(options.selectors ?? {}))};
 `;
   writeFileSync(join(dir, "registry.js"), registrySource, "utf8");
 

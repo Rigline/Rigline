@@ -40,7 +40,7 @@ import {
 import { MODULES } from "./capabilities/index.ts";
 import { type Bridge, bridge as findBridge, type PluginStatus } from "./kernel/bridge.ts";
 import { createBroadcast } from "./kernel/broadcast.ts";
-import { createCheckService, HOST, kernelChecks } from "./kernel/checks.ts";
+import { createCheckService, kernelChecks } from "./kernel/checks.ts";
 import { createContextService } from "./kernel/context.ts";
 import { installAttach } from "./kernel/attach.ts";
 import { createCacheService } from "./kernel/cache.ts";
@@ -189,6 +189,8 @@ interface RegistryModule {
   readonly editor?: unknown;
   /** The channel the panels tell each other about a save on (D141). Absent in a payload older. */
   readonly broadcast?: unknown;
+  /** The anchors `anchors.json` names (D153). Absent in a payload older than them. */
+  readonly overridden?: readonly string[];
 }
 
 /** The baked model settings, read as the engine read them, and the gate off where they cannot be. */
@@ -467,6 +469,7 @@ async function main(): Promise<void> {
   let settings: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {};
   let own: RiglineSettings = { model: NO_MODEL_SETTINGS, editor: DEFAULT_EDITOR_SETTINGS };
   let channel: string | null = null;
+  let overridden: readonly string[] = [];
   try {
     const registry = (await import(
       new URL("./registry.js", import.meta.url).href
@@ -479,6 +482,7 @@ async function main(): Promise<void> {
     settings = registry.settings ?? {};
     own = riglineSettingsOf(registry);
     channel = typeof registry.broadcast === "string" ? registry.broadcast : null;
+    overridden = registry.overridden ?? [];
     diagnostics.hostPatches = [...(registry.patches ?? [])];
     // Carried onto diagnostics rather than left in the module, so a plugin reads it the way it
     // reads every other host-provided value and never imports the host to get it (D18, D63, D75).
@@ -589,6 +593,7 @@ async function main(): Promise<void> {
   });
   const kernel: Kernel = {
     tables,
+    overridden,
     surface,
     bus,
     react,
@@ -652,11 +657,11 @@ async function main(): Promise<void> {
   // Before the loop, so the host is the first contributor and a capability that has already failed
   // reads above the plugins it took down with it. A module's checks throwing while being *built* is
   // a fault in the host rather than in a check, so it goes to `diagnostics.errors` like any other.
-  checks.addAll(HOST, kernelChecks(kernel));
+  checks.addHost(kernelChecks(kernel));
   for (const module of MODULES) {
     try {
       const contributed = module.checks?.(kernel);
-      if (contributed) checks.addAll(HOST, contributed);
+      if (contributed) checks.addHost(contributed);
     } catch (e) {
       diagnostics.errors.push(`checks(${module.contract.key}): ${message(e)}`);
     }

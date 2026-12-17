@@ -318,6 +318,7 @@ export function bakeRegistry(
   settings: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {},
   own: RiglineSettings = { model: NO_MODEL_SETTINGS, editor: DEFAULT_EDITOR_SETTINGS },
   broadcast: string | null = null,
+  person: { readonly addedRoot?: string; readonly overridden?: readonly string[] } = {},
 ): string {
   const entries = enabled.map((p) =>
     JSON.stringify({
@@ -327,6 +328,7 @@ export function bakeRegistry(
       uses: p.manifest.uses,
       elements: p.manifest.elements,
       patchRefusal: patchRefusal(p.name, outcomes),
+      added: p.root === person.addedRoot,
     }),
   );
   const body = entries.map((e) => `  ${e},`).join("\n");
@@ -344,6 +346,7 @@ export const settings = ${JSON.stringify(settings)};
 export const model = ${JSON.stringify(own.model)};
 export const editor = ${JSON.stringify(own.editor)};
 export const broadcast = ${JSON.stringify(broadcast)};
+export const overridden = ${JSON.stringify(person.overridden ?? [])};
 `;
 }
 

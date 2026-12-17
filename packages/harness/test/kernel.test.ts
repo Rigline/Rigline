@@ -949,6 +949,40 @@ export default { setup(ctx) { ctx.menu(() => { ${body} }); } };`,
       }
     }, 20000);
 
+    it("stays plain over what waits on a release, and goes red over a refused plugin the person added (D153)", async () => {
+      const refused = (added: boolean): FixturePlugin => ({
+        name: "needy",
+        added,
+        manifest: { uses: { anchors: ["worktreePill"] } },
+        source: "export default { setup() {} };",
+      });
+      const remove = { anchors: ["worktreePill"] };
+      const bundled = await boot({ plugins: [refused(false)], remove });
+      try {
+        const { page } = bundled;
+        await page.click(".rigline-pill");
+        // Two lines: the anchor, and the bundled plugin refused for want of it.
+        const entry = page.getByRole("menuitem", { name: /^Diagnostics.*2 waiting on a release/ });
+        await entry.waitFor();
+        expect(await page.locator(".rigline-pill").first().textContent()).toBe("RIG");
+        expect(await page.locator(".rigline-pill-failing").count()).toBe(0);
+        await entry.click();
+        const lines = await page.locator(".rigline-menu pre").textContent();
+        expect(lines).toContain("WAIT  every plugin loaded — needy refused:");
+        expect(lines).toContain("WAIT  anchors: table resolves against this extension");
+      } finally {
+        await bundled.close();
+      }
+
+      const added = await boot({ plugins: [refused(true)], remove });
+      try {
+        await added.page.waitForSelector(".rigline-pill-failing");
+        expect(await added.page.locator(".rigline-pill").first().textContent()).toBe("RIG 1");
+      } finally {
+        await added.close();
+      }
+    }, 30000);
+
     it("moves focus across two plugins' entries, drills in and out, and keeps Escape from the app", async () => {
       const alpha: FixturePlugin = {
         name: "alpha",

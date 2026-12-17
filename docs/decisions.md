@@ -4592,8 +4592,22 @@ makes the release. It is a VS Code setting because it changes the status item al
 application-scoped so that it is set once for every profile and Settings Sync carries it between
 machines.
 
+**On the RIG pill**, red says something in this panel is not working, which is a different claim, so
+most of what turns it red stays. Three of the host's checks only repeat what the install filed as
+waiting: the anchor table, a bundled plugin refused, and an element whose place is gone. Those answer
+`waiting`, listed as `WAIT` in *Diagnostics* and the copied report and never counted on the pill. A
+refused plugin the person added still fails, as does an anchor their `anchors.json` names; the
+registry bakes both. Everything the install cannot see stays red whoever mends it, since the pill is
+the only sign of it and *Copy report* the only way it reaches us. So do the model gate and the editor
+context when Claude Code changes under them: the person asked for something to be held, and it is not.
+
+`waiting` is the host's alone. `ctx.check` keeps its three verdicts, and a plugin answering a fourth
+has answered nonsense (D65). `maintainerAlerts` has no part in the pill: it reads *needs you* for the
+same three already, and a panel cannot read a VS Code setting.
+
 Accepted: D145's *needs you* can be a bad release rather than the machine, and the companion cannot
-tell which. D146's registry check watches for the first.
+tell which. D146's registry check watches for the first. And a person whose bundled plugin has gone
+sees a plain pill, with the reason in *Diagnostics*.
 
 Rejected:
 

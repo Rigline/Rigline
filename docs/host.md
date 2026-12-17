@@ -181,7 +181,7 @@ the copy moves its place or its rank; an element that moves renders afresh where
   a row when both its sides do.
 - A placement the tables or the engine cannot provide leaves the element unplaced; one the surface
   has not got likewise, without being a fault. Core's `elements are placed` check names both kinds,
-  along with any declared element that `setup` never bound.
+  along with any declared element that `setup` never bound, which is the one that fails (D153).
 
 The root renders one portal per target: an anchor slot's element, or a zone's elements in order.
 Each element renders in its own boundary and its own `form.rigline-element`, so its controls never
@@ -567,12 +567,16 @@ registered check now and returns them grouped — `rigline` first, then each con
 first appeared, which for plugins is registry order because setup runs in it (D66). Nothing sorts on
 the verdicts: a list that reorders as they change slides a line out from under a pointer mid-click.
 
-Three contributors, two paths. The kernel's own nine lines and each capability module's come through
+Three contributors, two paths. The kernel's own lines and each capability module's come through
 `kernelChecks` and `CapabilityModule.checks`, and are handed the `Kernel`. A plugin's come through
 `ctx.check`, and are handed nothing. The host runs them all the same way: a check that throws, or
 returns something that is not a verdict, becomes one failing line naming its contributor, and
 nothing else happens — no disable, and nothing in `diagnostics.errors`, which would count one fault
 twice under the wrong layer's name (D65).
+
+A host check has a fourth verdict, `waiting`: not working, and only a release mends it, which the
+install already said. It is listed and not counted on the badge (D153). A check earns it by repeating
+what the install knew. One the panel alone can find out fails, whoever has to mend it.
 
 The cadence belongs to whoever renders. The shell asks once a second, for the life of the window,
 because the badge's failing count is on screen whether or not the panel is open — which is what

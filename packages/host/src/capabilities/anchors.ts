@@ -42,7 +42,11 @@ export const anchorsModule: CapabilityModule<"anchors"> = {
       {
         name: "anchors: table resolves against this extension",
         run: () =>
-          anchorsResolveVerdict(kernel.tables.anchors, kernel.tables.unresolvedAnchors ?? {}),
+          anchorsResolveVerdict(
+            kernel.tables.anchors,
+            kernel.tables.unresolvedAnchors ?? {},
+            kernel.overridden,
+          ),
       },
     ];
   },
