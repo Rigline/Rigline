@@ -124,12 +124,12 @@ describe.skipIf(skip !== null)(`the settings screen${skip ? ` (${skip})` : ""}`,
       const chooser = page.getByRole("combobox", { name: "Default model" });
       expect(
         await chooser.locator("option").evaluateAll((all) => all.map((o) => o.textContent)),
-      ).toEqual(["No default", "Opus 5.5", "Haiku 5.5"]);
+      ).toEqual(["No default", "Opus (latest)", "Haiku (latest)"]);
       // The effort choice is there before a model is, disabled, and the shortcut sits below both.
       const effort = page.getByRole("radiogroup", { name: "Effort" });
       expect(await effort.getByRole("radio").count()).toBe(2);
       expect(await effort.getByRole("radio").first().isDisabled()).toBe(true);
-      const use = page.getByRole("button", { name: "Use current model (Haiku 5.5)" });
+      const use = page.getByRole("button", { name: "Use current model: Haiku (latest)" });
       const before = await use.boundingBox();
       expect(before?.y ?? 0).toBeGreaterThan((await chooser.boundingBox())?.y ?? Infinity);
 

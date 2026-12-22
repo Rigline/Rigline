@@ -11,6 +11,7 @@ import {
   favouritesOf,
   sameChoice,
   runsOf,
+  settingLabel,
   unavailable,
 } from "./index.tsx";
 
@@ -53,6 +54,13 @@ describe("what a favourite reads as", () => {
   it("names the version its alias resolves to, with the effort", () => {
     expect(favouriteLabel({ model: "opus", effort: "high" }, MODELS)).toBe("Opus 5.5 · high");
     expect(favouriteLabel({ model: "haiku" }, MODELS)).toBe("Haiku 5.5");
+  });
+
+  it("names the model as stored in settings, so an alias and a pinned id differ", () => {
+    expect(settingLabel({ model: "opus", effort: "high" }, MODELS)).toBe("Opus (latest) · high");
+    expect(settingLabel({ model: "claude-opus-5-5", effort: "high" }, MODELS)).toBe(
+      "Opus 5.5 · high",
+    );
   });
 
   it("names the alias where the list has not got it", () => {

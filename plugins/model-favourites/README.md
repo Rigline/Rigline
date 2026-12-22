@@ -33,7 +33,9 @@ Both pills are elements, so they can be switched on or off and moved from Riglin
 
 ## The settings tab
 
-*Model favourites* in Rigline's settings screen holds the list. Reorder and remove them there, add
+*Model favourites* in Rigline's settings screen holds the list. It names each model as it is stored,
+so *Opus (latest)* follows new releases and *Opus 5.5* stays put, where the pill names the version
+each one is now. Reorder and remove them there, add
 one by choosing a model and then its effort, or add what is live in one click. A favourite of a
 model with effort levels needs one, so it never leaves the effort wherever it happened to be. The
 screen's Save writes the list.

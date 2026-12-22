@@ -19,6 +19,7 @@ import {
   NO_MODEL_SETTINGS,
   readModelSettings,
   sameModelState,
+  storedLabel,
   supportsEffort,
   unavailableOf,
 } from "./models.ts";
@@ -377,6 +378,29 @@ describe("what a person reads for a model", () => {
     );
     expect(modelLabel(entry(null))).toBe("Opus");
     expect(modelLabel(entry(null, null))).toBe("opus");
+  });
+
+  it("tells apart settings that resolve to one version, by what each stores", () => {
+    const of = (value: string, resolvedModel: string | null, displayName: string | null) => ({
+      ...entry(resolvedModel, displayName),
+      value,
+    });
+    const models = [
+      of("default", "claude-opus-5-6", "Default (recommended)"),
+      of("opus", "claude-opus-5-6", "Opus 5.6"),
+      of("claude-opus-5-5", "claude-opus-5-5", "Opus 5.5"),
+      of("opusplan", "claude-opus-5-6", "Opus Plan Mode"),
+      of("sonnet", null, null),
+    ];
+    expect(models.map((model) => storedLabel(model.value, models))).toEqual([
+      "Default (recommended)",
+      "Opus (latest)",
+      "Opus 5.5",
+      "Opus Plan Mode",
+      "sonnet",
+    ]);
+    expect(storedLabel("claude-opus-5-6", models)).toBe("Opus 5.6");
+    expect(storedLabel("gone", models)).toBe("gone");
   });
 
   it("puts the effort beside it", () => {

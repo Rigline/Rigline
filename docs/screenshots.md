@@ -81,10 +81,9 @@ last ones need a session that has been running a while.
        rigline layout reset
 
 3. **Set favourites and a default**, so the pills have something to show. In *Settings…* behind the
-   `RIG` pill, on the *Model favourites* tab, add Opus 5.5 at xhigh and Opus 5.5 at medium, and on
-   Rigline's tab set the default model to Opus 5.5 at xhigh. Save. If the models on offer have moved
-   on since this was written, use the current ones and change the alt text in
-   `plugins/model-favourites/README.md`.
+   `RIG` pill, on the *Model favourites* tab, add *Opus (latest)* at xhigh and at medium, and on
+   Rigline's tab set the default model to *Opus (latest)* at xhigh. Save. The pill names the version,
+   so if that has moved on, change the alt text in `plugins/model-favourites/README.md`.
 4. **Open this repository in VS Code**, the main checkout and not a worktree, with the default *Dark
    Modern* theme. Close every other editor tab, so nothing personal is in the tab strip.
 5. **Scale the screen by exactly two.** On Windows, set *Settings → System → Display → Scale* to
@@ -137,7 +136,7 @@ the second row with the tooltip in it.
 
 ### model-favourites.png
 
-Choose Opus 5.5 at xhigh in Claude Code's own model picker, so that favourite is lit. Hover
+Choose the latest Opus at xhigh in Claude Code's own model picker, so that favourite is lit. Hover
 *medium* until its tooltip offers to switch to it, then take a delayed snip of the first row from
 its left edge to just past the favourites pill, with the tooltip in it.
 

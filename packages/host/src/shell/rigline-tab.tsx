@@ -5,7 +5,6 @@
  * which the screen's Save carries beside the plugins' sections.
  */
 import {
-  comboLabel,
   DEFAULT_EDITOR_SETTINGS,
   type DefaultChoice,
   type EditorAttach,
@@ -14,6 +13,7 @@ import {
   NO_MODEL_SETTINGS,
   type RequireChoice,
   sameValue,
+  storedLabel,
 } from "@rigline/plugin-api/internal";
 import {
   Button,
@@ -87,9 +87,9 @@ export const riglineTab: RiglineTab = (models) =>
             disabled={live === null || sameValue(live, model.default)}
             onClick={() => update({ default: live })}
           >
-            {state.current === null
+            {live === null
               ? "Use current model"
-              : `Use current model (${comboLabel(state.current, state.effort)})`}
+              : `Use current model: ${storedLabel(live.model, state.models)}${live.effort === undefined ? "" : ` · ${live.effort}`}`}
           </Button>
         </SettingRow>
         <SettingRow

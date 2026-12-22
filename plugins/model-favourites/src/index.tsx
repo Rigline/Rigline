@@ -16,6 +16,7 @@ import {
   NO_MODEL_STATE,
   type PluginContext,
   type Store,
+  storedLabel,
   storeFrom,
   supportsEffort,
 } from "@rigline/plugin-api";
@@ -65,6 +66,11 @@ function settingsOf(choice: DefaultChoice): string[] {
     ...(choice.thinkingLevel === undefined ? [] : [`thinking ${choice.thinkingLevel}`]),
     ...(choice.ultracode === true ? ["ultracode"] : []),
   ];
+}
+
+/** What a choice reads as in settings: the model as stored, which several can share a version of. */
+export function settingLabel(choice: DefaultChoice, models: readonly ModelEntry[]): string {
+  return [storedLabel(choice.model, models), ...settingsOf(choice)].join(" · ");
 }
 
 /** What a favourite reads as: the version its model resolves to now, else the alias it stores. */
@@ -319,7 +325,7 @@ function Row(props: { readonly entry: unknown; readonly state: ModelState }): Re
   const problem = unavailable(choice, state.models);
   return (
     <>
-      {favouriteLabel(choice, state.models)}
+      {settingLabel(choice, state.models)}
       {problem !== null && <Hint> — {problem}</Hint>}
     </>
   );
@@ -372,9 +378,9 @@ function Tab(props: { readonly stores: Stores }): ReactNode {
               if (live !== null) add(live);
             }}
           >
-            {state.current === null
+            {live === null
               ? "Add current model"
-              : `Add current model (${comboLabel(state.current, state.effort)})`}
+              : `Add current model: ${settingLabel(live, state.models)}`}
           </Button>
         </Actions>
       </SettingRow>
@@ -383,7 +389,7 @@ function Tab(props: { readonly stores: Stores }): ReactNode {
         hint="Rigline's own setting: its pill applies it, and the gate can compare against it."
       >
         <span>
-          {state.default === null ? "None set" : favouriteLabel(state.default.choice, state.models)}
+          {state.default === null ? "None set" : settingLabel(state.default.choice, state.models)}
         </span>
         <Button onClick={() => stores.ctx.openSettings("rigline")}>
           Change in Rigline's settings

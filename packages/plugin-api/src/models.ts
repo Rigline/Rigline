@@ -332,8 +332,27 @@ export function modelLabel(model: ModelEntry): string {
   const parts = MODEL_ID.exec(id);
   if (parts === null) return `${name} (${id})`;
   const [, family = "", major = "", minor] = parts;
-  const title = `${family.charAt(0).toUpperCase()}${family.slice(1).toLowerCase()}`;
-  return `${title} ${minor === undefined ? major : `${major}.${minor}`}`;
+  return `${capitalised(family)} ${minor === undefined ? major : `${major}.${minor}`}`;
+}
+
+function capitalised(family: string): string {
+  return `${family.charAt(0).toUpperCase()}${family.slice(1).toLowerCase()}`;
+}
+
+/**
+ * What a person reads for a model as a setting stores it, where `modelLabel` is what it runs now:
+ * `opus` is "Opus (latest)", `default` is Claude Code's own "Default (recommended)", and a concrete
+ * id is its version. Several can resolve to one version, so a version alone cannot tell them apart.
+ */
+export function storedLabel(stored: string, models: readonly ModelEntry[]): string {
+  const entry = models.find((model) => model.value === stored);
+  if (entry === undefined) {
+    const pinned = models.find((model) => model.resolvedModel === stored);
+    return pinned === undefined ? stored : modelLabel(pinned);
+  }
+  const family = MODEL_ID.exec(entry.resolvedModel ?? "")?.[1];
+  if (family?.toLowerCase() === stored.toLowerCase()) return `${capitalised(family)} (latest)`;
+  return entry.displayName ?? stored;
 }
 
 /** A model and its effort as one label: `Opus 5.5 · high`. */

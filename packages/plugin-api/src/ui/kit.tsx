@@ -10,7 +10,7 @@ import {
   findModel,
   type ModelEntry,
   type ModelState,
-  modelLabel,
+  storedLabel,
   supportsEffort,
 } from "../models.ts";
 
@@ -470,11 +470,6 @@ export interface ModelChooserProps {
 }
 
 /**
- * A model, then one of the efforts that model takes, from the person's own install's list. Stores
- * the alias and shows the version it resolves to now, so a choice follows its model's releases and
- * the change shows. A model that takes no effort is a choice of one.
- */
-/**
  * The efforts to show: the chosen model's, or before one that takes an effort is chosen, every level
  * any offered model takes, in the order the list first names them.
  */
@@ -484,6 +479,10 @@ function effortLevels(state: ModelState, target: ModelEntry | null): readonly st
   return levels.length === 0 ? DEFAULT_EFFORT_LEVELS : [...new Set(levels)];
 }
 
+/**
+ * A model, then one of the efforts that model takes, from the person's own install's list, each
+ * model named as it is stored. A model that takes no effort is a choice of one.
+ */
 export function ModelChooser(props: ModelChooserProps): ReactNode {
   const { state, value, onChange, none } = props;
   const labelling = useLabelling();
@@ -509,19 +508,22 @@ export function ModelChooser(props: ModelChooserProps): ReactNode {
     <div className="rigline-kit-model">
       <select
         className="rigline-kit-select"
-        value={target?.value ?? value?.model ?? ""}
+        value={value?.model ?? ""}
         {...labelling}
         onChange={(e) => pick(e.currentTarget.value)}
       >
         {(value === null || none !== undefined) && (
           <option value="">{none ?? "Choose a model"}</option>
         )}
-        {value !== null && target === null && (
-          <option value={value.model}>{value.model} — not offered here</option>
+        {value !== null && !state.models.some((m) => m.value === value.model) && (
+          <option value={value.model}>
+            {storedLabel(value.model, state.models)}
+            {target === null && " — not offered here"}
+          </option>
         )}
         {state.models.map((model) => (
           <option key={model.value} value={model.value}>
-            {modelLabel(model)}
+            {storedLabel(model.value, state.models)}
           </option>
         ))}
       </select>
@@ -532,7 +534,7 @@ export function ModelChooser(props: ModelChooserProps): ReactNode {
             ? "Choose a model first"
             : target.supportsEffort
               ? undefined
-              : `${modelLabel(target)} takes no effort level`
+              : `${storedLabel(target.value, state.models)} takes no effort level`
         }
       >
         <Choice

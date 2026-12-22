@@ -119,6 +119,7 @@ export {
   REQUIRE_CHOICE,
   resolvedDefault,
   sameModelState,
+  storedLabel,
   supportsEffort,
   unavailableOf,
 } from "./models.ts";

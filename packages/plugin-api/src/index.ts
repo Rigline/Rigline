@@ -57,6 +57,7 @@ export {
   isLive,
   modelLabel,
   NO_MODEL_STATE,
+  storedLabel,
   supportsEffort,
 } from "./models.ts";
 export type { DeclaredUses, HostPatch, Manifest } from "./manifest.ts";

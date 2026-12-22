@@ -264,11 +264,13 @@ describe.skipIf(skip !== null)(
         const screen = page.locator(SCREEN);
         const rows = screen.getByRole("list", { name: "Favourites" }).getByRole("listitem");
         expect(await rows.allInnerTexts()).toEqual([
-          expect.stringMatching(/^Opus 5\.5 · high/),
-          expect.stringMatching(/^Sonnet 5\.5 · low/),
+          expect.stringMatching(/^Opus \(latest\) · high/),
+          expect.stringMatching(/^Sonnet \(latest\) · low/),
           expect.stringMatching(/^Not a favourite Rigline can read: "haiku"/),
         ]);
-        const live = screen.getByRole("button", { name: "Add current model (Opus 5.5 · high)" });
+        const live = screen.getByRole("button", {
+          name: "Add current model: Opus (latest) · high",
+        });
         expect(await live.isDisabled()).toBe(true);
         expect(await live.getAttribute("title")).toBe("Already a favourite");
 

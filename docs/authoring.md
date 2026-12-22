@@ -334,10 +334,11 @@ with, so every tab reads alike:
   the kit's other controls and a `Button`, drawn after it; `Actions` sets several buttons side by
   side, and `Hint` is the kit's secondary text, for what qualifies a row.
 - `ModelChooser` — a model, then one of the efforts that model takes, from the `ModelState`
-  `ctx.onModelState` hands you, so it needs `uses.models`. It stores the alias and shows the
-  version it resolves to now. To keep choices of your own, store them in the shape of Rigline's
+  `ctx.onModelState` hands you, so it needs `uses.models`. It stores a model's `value` and
+  names it as stored: *Opus (latest)* for `opus`. To keep choices of your own, store them in the shape of Rigline's
   default and read them back with `choiceOf`; `findModel` resolves one's alias as the panel does,
-  `isLive` says whether it is what is live, and `comboLabel` names it with its version.
+  `isLive` says whether it is what is live, `comboLabel` names it with the
+  version it is now, and `storedLabel` names it as the chooser does.
 
 `plugins/model-favourites` is a whole tab built this way: a list, a chooser to add to it, and a row
 pointing at Rigline's tab.

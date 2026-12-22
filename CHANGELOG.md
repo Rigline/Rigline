@@ -12,6 +12,17 @@ it needs, its entry says so.
 
 ## Unreleased
 
+### Added
+
+- `storedLabel` in `@rigline/plugin-api`: what a stored model reads as in settings, *Opus (latest)*
+  for `opus`, where `modelLabel` gives the version it is now.
+
+### Fixed
+
+- Rigline's settings listed the newest Opus twice under one name: once as Claude Code's own default
+  and once as the latest Opus. They now read *Default (recommended)* and *Opus (latest)*, and a
+  pinned model reads as its version. The pills still name the version in use.
+
 ## 2.5.0 — 2026-12-17
 
 ### Added
