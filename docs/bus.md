@@ -347,6 +347,10 @@ of it is documented.
   selection is the same one, or the same file with nothing selected, and otherwise clears it and sets
   the signal. Given nothing, it clears `dismissedSelection` without moving the signal, since the
   signal is empty already, which is why the chip re-reads after each `selection_changed`.
+- **In the new look the chip outlives its selection**, from 2.1.336: the footer draws the last one on
+  for 200 ms after the signal empties, for 2 s after an edit's diff closes, and for as long as an
+  Edit or Write permission card covers the composer. So the chip is no evidence that anything is
+  attached; the session is (read in 2.1.350 and 2.1.354, driven in 2.1.350).
 - **`send` reads the selection synchronously, before any `await`**, and attaches it only where it
   differs from `lastSentSelection`, which it then sets to what it attached. A send with nothing
   attached resets it to nothing, but two sends in a row on unchanged lines attach only the first, so

@@ -319,6 +319,94 @@ describe.skipIf(skipReason !== null)(
       }
     });
 
+    it("keeps the hold while the new look's chip lingers behind an edit's permission card", async () => {
+      const booted = await boot({ look: "new" });
+      try {
+        await countShown(booted);
+        await select(booted, LINES);
+        // The first message is what opens the channel the edit is asked on.
+        await send(booted, "held prompt");
+        await booted.page.click(BOX);
+        await booted.page.waitForSelector(THEIRS, { state: "attached" });
+        const channelId = await booted.page.evaluate(
+          () =>
+            (window as unknown as AttachWindow).__harness.sent
+              .map((m) => m as { readonly type?: unknown; readonly channelId?: string })
+              .find((m) => m.type === "launch_claude")?.channelId,
+        );
+        await push(booted, {
+          type: "request",
+          channelId,
+          requestId: "attach-edit",
+          request: {
+            type: "tool_permission_request",
+            toolName: "Edit",
+            inputs: { file_path: LINES.filePath, old_string: "a", new_string: "b" },
+            suggestions: [],
+          },
+        });
+        // Folded and opened again, the card covers the composer, chip and all.
+        const fold = booted.page.locator('[data-folded-card] [class*="foldButton"] button');
+        await fold.click();
+        await fold.click();
+        // The edit's diff takes the editor, so the ticked selection goes with the card still up.
+        await select(booted, undefined);
+        await booted.page.waitForTimeout(900);
+        expect(await booted.page.locator(THEIRS).count()).toBe(1);
+        expect(await line(booted)).toMatch(/^pass: ask: 1 session/);
+        await select(booted, FILE);
+        expect(await booted.page.textContent(OURS)).toBe("app.ts");
+        expect(await booted.page.isChecked(BOX)).toBe(false);
+      } finally {
+        await booted.close();
+      }
+    }, 30000);
+
+    it("keeps the hold when the panel is too busy to clear a new session's lingering chip in time", async () => {
+      const booted = await boot({ look: "new" });
+      try {
+        await select(booted, FILE);
+        await booted.page.waitForSelector(OURS);
+        await push(booted, {
+          type: "request",
+          channelId: "",
+          requestId: "attach-state",
+          request: {
+            type: "update_state",
+            config: {},
+            state: { authStatus: {}, experimentGates: {}, openNewInTab: false },
+          },
+        });
+        await booted.page.waitForTimeout(200);
+        await booted.page.evaluate((chip) => {
+          // Longer than the linger and the grace together, as a long transcript's first render is.
+          new MutationObserver((_, seen) => {
+            if (document.querySelector(chip) === null) return;
+            seen.disconnect();
+            setTimeout(() => {
+              const until = performance.now() + 900;
+              while (performance.now() < until);
+              (window as unknown as { __busy?: boolean }).__busy = true;
+            }, 30);
+          }).observe(document.body, { childList: true, subtree: true });
+        }, THEIRS);
+        await push(booted, {
+          type: "request",
+          channelId: "",
+          requestId: "attach-new",
+          request: { type: "create_new_conversation" },
+        });
+        await booted.page.waitForFunction(
+          () => (window as unknown as { __busy?: boolean }).__busy === true,
+        );
+        await booted.page.waitForTimeout(500);
+        expect(await line(booted)).toMatch(/^pass: ask: 2 session/);
+        expect(await booted.page.textContent(OURS)).toBe("app.ts");
+      } finally {
+        await booted.close();
+      }
+    }, 30000);
+
     it("switched to always from Rigline's tab, gives back what it held once the save lands", async () => {
       const booted = await boot({ save: COMPANION });
       const { page } = booted;

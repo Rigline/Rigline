@@ -282,6 +282,8 @@ const fakeHost = (options: FixturePageOptions): string => `
         sendFromExtension({ type: "response", requestId: m.requestId, response });
         return;
       }
+      // Answered when the person is done with the diff, and an empty answer cancels the edit.
+      if (reqType === "open_diff") return;
       const scripted = replyTable[reqType];
       const response = scripted || {};
       if (!scripted) console.warn("[harness host] no scripted reply, sending {} for", reqType, m);

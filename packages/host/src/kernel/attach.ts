@@ -219,10 +219,21 @@ export function installAttach(options: AttachOptions): AttachService {
       if (shown !== null) current = adopt(shown);
     }
 
-    /** Claude Code's chip in the footer with nothing ticked on screen: the hold has missed it. */
+    /**
+     * Claude Code's chip over a session still holding what nobody ticked: the hold has missed it.
+     * The session decides, since the new look draws the chip on after its selection has gone (D150).
+     */
     function stray(): boolean {
-      if (document.querySelector(selector("selectionChip")) === null) return false;
-      return !(current?.ticked === true && current.session.selection.value !== undefined);
+      const chip = document.querySelector(selector("selectionChip"));
+      if (chip === null) return false;
+      const fiber = react.fiberFor(chip) as FiberLike | null;
+      const sessions = [fiber, fiber?.alternate ?? null]
+        .map((half) => sessionAbove(half, selectionSessionOf))
+        .filter((session) => session !== null);
+      if (sessions.length === 0) return true;
+      return sessions.some(
+        (session) => session.selection.value !== undefined && known.get(session)?.ticked !== true,
+      );
     }
 
     function settle(): void {

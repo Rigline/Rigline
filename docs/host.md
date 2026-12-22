@@ -102,9 +102,9 @@ Dynamically imported after boot. In order:
    the footer spacer on each commit, as the models service does, and subscribes to each one's
    `selection`, calling the panel's own `dismissSelection` from inside the setter so the selection
    never reaches a send unticked. A stylesheet hides Claude Code's chip and the divider before it,
-   since a new session paints them for a frame before anything can find it; if that chip stays past
-   half a second with nothing ticked, the hold has missed a session, so the service stops and gives
-   the panel back. `always`, or a read that switches to it, takes everything out and puts back what
+   since a new session paints them for a frame before anything can find it; if the session under that
+   chip still holds an unticked selection half a second on, the hold has missed it, so the service
+   stops and gives the panel back. The chip alone says nothing, since the new look lets it linger. `always`, or a read that switches to it, takes everything out and puts back what
    was held.
 5. If the app has made its one call to `acquireVsCodeApi`, replace the global with one that throws,
    as VS Code's own does on a second call (D79). Never before, or a plugin could get there first.

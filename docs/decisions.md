@@ -4474,8 +4474,11 @@ Rigline's.** A new session paints the chip for at least a frame before anything 
 the panel seeds its selection as it makes it, and `display: none` adds no width to the footer's fit
 ladder and mutates nothing inside it (D54). But a stylesheet hiding the panel's own disclosure is the
 one way this could make things worse than doing nothing, so it goes in only once a session is held,
-and if Claude Code's chip stays past half a second with nothing ticked on screen, the service stops,
-takes the stylesheet out, puts back what it held, and says why in *Diagnostics*. Switching to
+and if Claude Code's chip is there and the session under it still holds an unticked selection half a
+second on, the service stops, takes the stylesheet out, puts back what it held, and says why in
+*Diagnostics*. The session is what is asked, never the chip alone (amended 2026-12-22): from 2.1.336
+the new look draws the chip on after its selection has gone, for as long as an edit's card covers the
+composer, and reading that as an attachment stopped a hold that was working. Switching to
 `always` live puts back what was held too, so Claude Code's chip shows the selection at once.
 
 **Gaps are scoped by feature.** The panel-session layer's gaps carry `refuses`, so the four members

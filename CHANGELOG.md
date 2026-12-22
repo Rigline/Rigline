@@ -29,6 +29,10 @@ it needs, its entry says so.
   A window you have set with `/autocompact` still shows from the start.
 - The context meter follows a model picked mid-session at once. It kept the old model's window and
   percentage until the next message was sent.
+- Rigline's editor-context checkbox no longer gives way to Claude Code's own chip, and *Diagnostics*
+  to *Claude Code's chip stayed in the footer*, until the panel is reloaded. In the new look it could
+  happen when a conversation was slow to open, or while Claude asked to make an edit, and the open
+  file or selected lines then went with every message, unticked.
 
 ## 2.5.0 — 2026-12-17
 
