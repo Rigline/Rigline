@@ -12,6 +12,8 @@ it needs, its entry says so.
 
 ## Unreleased
 
+## 2.6.0 — 2026-12-22
+
 ### Added
 
 - `storedLabel` in `@rigline/plugin-api`: what a stored model reads as in settings, *Opus (latest)*
