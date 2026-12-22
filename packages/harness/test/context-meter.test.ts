@@ -6,23 +6,38 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
+import type { AppModels } from "../src/page.ts";
 import type { FixturePlugin } from "../src/payload.ts";
 import { harnessSkipReason, register, HARNESS_VERSION as VERSION } from "../src/suite.ts";
 
-const PLUGIN_DIR = new URL("../../../plugins/context-meter/", import.meta.url);
+const PLUGINS = new URL("../../../plugins/", import.meta.url);
 
 const PERCENT = '[data-rigline-element="context-meter/percent"] .rigline-ui-pill';
 const WINDOW = '[data-rigline-element="context-meter/window"] .rigline-ui-pill';
 const BAR = '[data-rigline-element="context-meter/bar"] [role="meter"]';
 
-function loadPlugin(): { plugin: FixturePlugin | null; reason: string | null } {
+const EFFORT = { supportsEffort: true, supportedEffortLevels: ["medium", "xhigh"] };
+const ON_OPUS: AppModels = {
+  list: [
+    { value: "opus", displayName: "Opus", description: "Most capable", ...EFFORT },
+    { value: "sonnet", displayName: "Sonnet", description: "Everyday tasks", ...EFFORT },
+  ],
+  setting: "opus",
+  effort: "xhigh",
+};
+const FAVOURITES = [
+  { model: "opus", effort: "xhigh" },
+  { model: "sonnet", effort: "medium" },
+];
+
+function loadPlugin(name: string): { plugin: FixturePlugin | null; reason: string | null } {
   try {
-    const manifest = JSON.parse(readFileSync(new URL("rigline.json", PLUGIN_DIR), "utf8"));
+    const manifest = JSON.parse(readFileSync(new URL(`${name}/rigline.json`, PLUGINS), "utf8"));
     return {
       plugin: {
-        name: "context-meter",
+        name,
         manifest: { surfaces: manifest.surfaces, uses: manifest.uses, elements: manifest.elements },
-        source: readFileSync(fileURLToPath(new URL("dist/index.js", PLUGIN_DIR)), "utf8"),
+        source: readFileSync(fileURLToPath(new URL(`${name}/dist/index.js`, PLUGINS)), "utf8"),
       },
       reason: null,
     };
@@ -30,7 +45,7 @@ function loadPlugin(): { plugin: FixturePlugin | null; reason: string | null } {
     const message = e instanceof Error ? e.message : String(e);
     return {
       plugin: null,
-      reason: `plugins/context-meter/dist/index.js is missing - run "pnpm build" first (${message})`,
+      reason: `plugins/${name}/dist/index.js is missing - run "pnpm build" first (${message})`,
     };
   }
 }
@@ -80,7 +95,9 @@ const messageStart = (id: string, input: number) => ({
 });
 
 const skipReason = await harnessSkipReason(VERSION);
-const { plugin, reason: buildReason } = skipReason ? { plugin: null, reason: null } : loadPlugin();
+const { plugin, reason: buildReason } = skipReason
+  ? { plugin: null, reason: null }
+  : loadPlugin("context-meter");
 const skip = skipReason ?? buildReason;
 
 describe.skipIf(skip !== null)(
@@ -158,6 +175,30 @@ describe.skipIf(skip !== null)(
         expect(d.asked).toBe(3);
         expect(d.errors).toEqual([]);
         expect(booted.consoleErrors).toEqual([]);
+      } finally {
+        await booted.close();
+      }
+    }, 20000);
+
+    it("asks again as soon as a model is picked, before any turn", async () => {
+      const favourites = loadPlugin("model-favourites");
+      const booted = await boot({
+        plugins: [plugin as FixturePlugin, favourites.plugin as FixturePlugin],
+        appModels: ON_OPUS,
+        settings: { "model-favourites": { favourites: FAVOURITES } },
+      });
+      try {
+        await waitForPercent(booted.page, "15%");
+        expect(await asks(booted.page)).toBe(1);
+        await booted.page
+          .locator('[data-rigline-element="model-favourites/favourites"] .rigline-ui-pill')
+          .filter({ hasText: "Sonnet" })
+          .click();
+        await waitForAsks(booted.page, 2);
+
+        const sent = (await booted.sent()).map((m) => m.request?.type);
+        expect(sent.lastIndexOf("get_context_usage")).toBeGreaterThan(sent.indexOf("set_model"));
+        expect((await booted.diagnostics()).errors).toEqual([]);
       } finally {
         await booted.close();
       }

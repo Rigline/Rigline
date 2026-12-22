@@ -27,6 +27,8 @@ it needs, its entry says so.
 - The context meter no longer shows a `1m` window, and a percentage of it, in a new or reopened
   session that Claude Code then moves to `400k` at its first reply. Both read `–` until that reply.
   A window you have set with `/autocompact` still shows from the start.
+- The context meter follows a model picked mid-session at once. It kept the old model's window and
+  percentage until the next message was sent.
 
 ## 2.5.0 — 2026-12-17
 

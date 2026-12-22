@@ -198,6 +198,7 @@ describe("contextAnswer", () => {
       autoCompactThreshold: 367_000,
       isAutoCompactEnabled: true,
       autocompactSource: "env",
+      model: "claude-opus-5-5",
     };
     expect(contextAnswer(answer(usage))).toEqual({
       used: 52_000,
@@ -205,6 +206,7 @@ describe("contextAnswer", () => {
       autoCompact: true,
       window: 400_000,
       provisional: false,
+      model: "claude-opus-5-5",
     });
   });
 
@@ -239,6 +241,7 @@ describe("contextAnswer", () => {
       autoCompact: false,
       window: 200_000,
       provisional: false,
+      model: null,
     });
   });
 

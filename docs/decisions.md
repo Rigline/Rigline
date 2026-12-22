@@ -3362,6 +3362,14 @@ reply the same answer is what is in force, since enrolment can be skipped. The l
 read at launch from the CLI's cached flags, and is not: the flag is internal, and a session it names
 may still not be lowered.
 
+A model picked mid-session gets the same treatment, and does not wait for a turn. `system/init`
+names the new model only when one starts, but the CLI answers for it as soon as it has applied the
+pick, so the service also asks at `set_model_response`. The answer names its model, and one that
+differs from the last is a change however it was made, so *before the model's first reply* counts
+from there; an `init` for a model already answered for asks nothing. Messages begun are what is
+counted, since the rest of the old model's message is not the new one's reply. A pick made while the
+old model's request is in flight can still read 1M until the turn's end, whose ask corrects it.
+
 Not shown, by choice: where the window came from (`autocompactSource`), and that source `auto`
 skips threshold compaction and compacts only when the API refuses an over-long prompt (read in the
 CLI, not live), so there the meter reaches 100% before anything compacts.

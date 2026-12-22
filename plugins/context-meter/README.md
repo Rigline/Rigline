@@ -19,8 +19,9 @@ composer's controls.
 - With auto-compact switched off, the percentage is of the whole window, and the tooltip says so.
 - **The auto-compact window in force**, beside the percentage: `400k`, `1m`, spelled as
   `/autocompact` spells it. Claude Code picks one per model unless you have set one. On a 1M model it
-  can settle on about 400k, and only at a session's first reply, so until then this and the
-  percentage read a dimmed `–`. A window you have set shows from the start.
+  can settle on about 400k, and only at that model's first reply in the session, so until then this
+  and the percentage read a dimmed `–`. A window you have set shows from the start, and both follow
+  a model you pick as soon as you pick it.
 
 Each is an element, so any can be moved or switched off from Rigline's menu or with `rigline
 layout`. The bar belongs in `rigRow`; the percentage and the window also fit in the composer footer.

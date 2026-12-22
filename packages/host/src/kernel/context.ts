@@ -10,8 +10,9 @@
  * asks after every turn; otherwise only when a channel starts, after a compaction and when the
  * main model changes.
  *
- * An answer from before the session's first reply can state a window that reply will lower, so
- * neither is given until an ask made after it.
+ * An answer from before the model's first reply can state a window that reply will lower, so
+ * neither is given until an ask made after it. A model picked in the panel is asked about as soon
+ * as Claude Code has taken it, without waiting for a turn.
  */
 import {
   type ContextAnswer,
@@ -31,6 +32,8 @@ import { followChannel } from "./channel.ts";
 /** The one request the host asks, and its reply, both of which must be harvested (D120). */
 const ASK = "get_context_usage";
 const ASK_REPLY = "get_context_usage_response";
+/** Sent once Claude Code has applied a model picked in the panel, and so can answer for it. */
+const MODEL_PICKED = "set_model_response";
 /** The panel's own asks awaiting a reply; each is answered within moments. */
 const PANEL_ASKS_HELD = 8;
 
@@ -63,7 +66,7 @@ export function createContextService(
   let channel: string | null = null;
   let tokens: MessageTokens | null = null;
   let answeredUsed: number | null = null;
-  let answered: Omit<ContextAnswer, "used"> | null = null;
+  let answered: Omit<ContextAnswer, "used" | "model"> | null = null;
   /** The main model has changed since the answer, which until the next one only caps the formula. */
   let superseded = false;
   let mainModel: string | null = null;
@@ -71,13 +74,16 @@ export function createContextService(
   let windows: Readonly<Record<string, ModelWindow>> = {};
   let stale = false;
   let wanted = false;
-  /** Ask at the next token reading, since the request behind it may have moved the window. */
+  /** Ask when the next message begins, since the request behind it may have moved the window. */
   let askOnReading = false;
-  /** This model has replied on this channel, so an answer asked for from here on is in force. */
-  let replied = false;
+  /** Messages begun on this channel, and how many had when the model last changed. */
+  let messages = 0;
+  let modelSince = 0;
+  let lastMessage: string | null = null;
+  let answeredModel: string | null = null;
   let asking = false;
-  /** Where each of the panel's own asks went out, and whether after a reply, oldest first. */
-  const panelAsks: { readonly on: string | null; readonly afterReply: boolean }[] = [];
+  /** Where each of the panel's own asks went out, and after how many messages, oldest first. */
+  const panelAsks: { readonly on: string | null; readonly after: number }[] = [];
   let readings = 0;
   let asked = 0;
   let answers = 0;
@@ -122,12 +128,21 @@ export function createContextService(
     for (const handler of [...handlers]) handler(next);
   }
 
-  function take(answer: ContextAnswer, afterReply: boolean): void {
+  /** `after` is how many messages had begun when the answer was asked for. */
+  function take(answer: ContextAnswer, after: number): void {
+    if (answer.model !== null) {
+      if (answeredModel !== null && answer.model !== answeredModel) {
+        modelSince = Math.max(modelSince, after);
+        if (messages > modelSince) wanted ||= summary;
+        else askOnReading = summary;
+      }
+      answeredModel = answer.model;
+    }
     answered = {
       limit: answer.limit,
       autoCompact: answer.autoCompact,
       window: answer.window,
-      provisional: answer.provisional && !afterReply,
+      provisional: answer.provisional && after <= modelSince,
     };
     superseded = false;
   }
@@ -139,13 +154,13 @@ export function createContextService(
     asked++;
     const on = channel;
     const since = readings;
-    const afterReply = replied;
+    const after = messages;
     void bus.ask(on, ASK, summary ? { detail: "summary" } : undefined).then((reply) => {
       asking = false;
       const answer = channel === on ? contextAnswer(reply) : null;
       if (answer !== null) {
         answers++;
-        take(answer, afterReply);
+        take(answer, after);
         // A reading that arrived while this was in flight is newer than the answer's count.
         if (readings === since && answer.used !== null) {
           tokens = null;
@@ -170,7 +185,10 @@ export function createContextService(
     stale = false;
     wanted = true;
     askOnReading = summary;
-    replied = false;
+    messages = 0;
+    modelSince = 0;
+    lastMessage = null;
+    answeredModel = null;
     publish();
     ask();
   }
@@ -184,10 +202,13 @@ export function createContextService(
         tokens = mergeTokens(tokens, reading);
         if (reading.model !== null) servedModel = reading.model;
         stale = false;
-        replied = true;
-        if (askOnReading) {
-          askOnReading = false;
-          wanted = true;
+        if (reading.messageId !== null && reading.messageId !== lastMessage) {
+          lastMessage = reading.messageId;
+          messages++;
+          if (askOnReading) {
+            askOnReading = false;
+            wanted = true;
+          }
         }
         break;
       case "result":
@@ -195,9 +216,9 @@ export function createContextService(
         if (summary) wanted = true;
         break;
       case "model":
-        if (mainModel !== null && reading.model !== mainModel) {
+        if (mainModel !== null && reading.model !== mainModel && reading.model !== answeredModel) {
           superseded = true;
-          replied = false;
+          modelSince = messages;
           wanted = true;
           askOnReading = summary;
         }
@@ -213,12 +234,17 @@ export function createContextService(
     ask();
   }
 
+  function modelPicked(): void {
+    wanted = channel !== null;
+    ask();
+  }
+
   /**
    * The panel's ask and its reply, tapped as their own types: the envelopes would clone every
    * request and reply on the bus. Neither carries an id, so a reply belongs to the oldest ask.
    */
   function panelAsked(): void {
-    panelAsks.push({ on: channel, afterReply: replied });
+    panelAsks.push({ on: channel, after: messages });
     if (panelAsks.length > PANEL_ASKS_HELD) panelAsks.shift();
   }
 
@@ -229,8 +255,9 @@ export function createContextService(
     if (answer === null) return;
     heard++;
     // Only the limit: whether a live reading overtook the panel's ask cannot be told.
-    take(answer, from.afterReply);
+    take(answer, from.after);
     publish();
+    ask();
   }
 
   function tap(): void {
@@ -239,6 +266,7 @@ export function createContextService(
     followChannel(bus, { start, record });
     bus.on(ASK, panelAsked);
     bus.on(ASK_REPLY, panelAnswered);
+    bus.on(MODEL_PICKED, modelPicked);
   }
 
   return {

@@ -81,6 +81,12 @@ const unlowered = (totalTokens: number, source = "model-default") => {
   return { ...reply, usage: { ...reply.usage, autocompactSource: source } };
 };
 
+/** The same answer, naming the model it is for. */
+const about = <T extends { usage: object }>(model: string, reply: T) => ({
+  ...reply,
+  usage: { ...reply.usage, model },
+});
+
 /** Past the answer's promise. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -326,6 +332,105 @@ describe("a window the first reply may lower", () => {
     fake.emit("get_context_usage", { type: "get_context_usage", detail: "summary" });
     fake.emit("get_context_usage_response", unlowered(21_000));
     expect(last()).toMatchObject({ limit: 967_000, window: 1_000_000 });
+  });
+});
+
+describe("a model picked mid-session", () => {
+  const picked = (fake: ReturnType<typeof fakeBus>) =>
+    fake.emit("set_model_response", { type: "set_model_response" });
+
+  /** On Opus with a saved 1M window, after a turn, with nothing left waiting. */
+  async function onOpus(tables = SUMMARY) {
+    const fake = fakeBus();
+    const followed = follow(fake, tables);
+    fake.launch("ch-1");
+    fake.record({ type: "system", subtype: "init", model: "opus-id" });
+    fake.record(start("msg_1", 50_000));
+    fake.record(result);
+    for (let i = 0; i < fake.asks.length; i++) {
+      fake.asks[i]?.answer(about("opus-id", unlowered(50_000, "settings")));
+      await settle();
+    }
+    expect(followed.last()).toMatchObject({ window: 1_000_000 });
+    const before = fake.asks.length;
+    return { fake, ...followed, next: (n = 0) => fake.asks[before + n], before };
+  }
+
+  it("shows the new model's window before any turn, and does not ask again at its init", async () => {
+    const { fake, last, next, before } = await onOpus();
+    picked(fake);
+    expect(fake.asks).toHaveLength(before + 1);
+    next()?.answer(about("small-id", answer(50_000, 167_000, 200_000)));
+    await settle();
+    expect(last()).toMatchObject({ limit: 167_000, window: 200_000 });
+
+    fake.record({ type: "system", subtype: "init", model: "small-id" });
+    expect(fake.asks).toHaveLength(before + 1);
+    expect(last()).toMatchObject({ limit: 167_000, window: 200_000 });
+  });
+
+  it("gives no window for a model that may be lowered until that model has replied", async () => {
+    const { fake, last, next } = await onOpus();
+    picked(fake);
+    next()?.answer(about("sonnet-id", unlowered(50_000)));
+    await settle();
+    expect(last()).toMatchObject({ limit: null, window: null });
+
+    fake.record({ type: "system", subtype: "init", model: "sonnet-id" });
+    fake.record(start("msg_2", 51_000));
+    next(1)?.answer(about("sonnet-id", answer(51_000, 367_000, 400_000)));
+    await settle();
+    expect(last()).toMatchObject({ limit: 367_000, window: 400_000 });
+  });
+
+  it("does not take the rest of the old model's message for the new one's reply", async () => {
+    const { fake, last, next, before } = await onOpus();
+    picked(fake);
+    next()?.answer(about("sonnet-id", unlowered(50_000)));
+    await settle();
+    fake.record({
+      type: "assistant",
+      message: { id: "msg_1", model: "opus-id", usage: { input_tokens: 50_000, output_tokens: 9 } },
+    });
+    expect(fake.asks).toHaveLength(before + 1);
+    expect(last()).toMatchObject({ limit: null, window: null });
+
+    fake.record(start("msg_2", 51_000));
+    next(1)?.answer(about("sonnet-id", answer(51_000, 367_000, 400_000)));
+    await settle();
+    expect(last()).toMatchObject({ limit: 367_000, window: 400_000 });
+  });
+
+  it("settles when the new model replied while its first answer was on its way", async () => {
+    const { fake, last, next } = await onOpus();
+    picked(fake);
+    fake.record(start("msg_2", 51_000));
+    next()?.answer(about("sonnet-id", unlowered(50_000)));
+    await settle();
+    expect(last()).toMatchObject({ limit: null, window: null });
+    next(1)?.answer(about("sonnet-id", unlowered(51_000)));
+    await settle();
+    expect(last()).toMatchObject({ limit: 967_000, window: 1_000_000 });
+  });
+
+  it("notices a change no pick was seen for, by the model the next answer names", async () => {
+    const { fake, last, next } = await onOpus();
+    fake.record(result);
+    next()?.answer(about("sonnet-id", unlowered(50_000)));
+    await settle();
+    expect(last()).toMatchObject({ limit: null, window: null });
+  });
+
+  it("asks once for a pick where every ask counts tokens", async () => {
+    const { fake, last, next, before } = await onOpus(FULL);
+    picked(fake);
+    next()?.answer(about("small-id", answer(50_000, 167_000, 200_000)));
+    await settle();
+    fake.record({ type: "system", subtype: "init", model: "small-id" });
+    fake.record(start("msg_2", 51_000));
+    fake.record(result);
+    expect(fake.asks).toHaveLength(before + 1);
+    expect(last()).toMatchObject({ limit: 167_000 });
   });
 });
 

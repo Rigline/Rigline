@@ -124,6 +124,10 @@ larger size at the model's window. **[code]**
   **[code]** Going back to 1M is the exception: `/autocompact 1m` in a session on the lowered
   window put it back on 1M at once, answered by the next `get_context_usage` before any further
   request. **[panel]**
+- **A model change** is answered for at once: with no prompt sent, a `get_context_usage` straight
+  after `set_model` succeeded named the new model with its own window and source, 1M `model-default`
+  for Sonnet 5.6, 200k `auto` for Haiku 4.5 and 1M `settings` for Opus 5.6, which had 1M saved
+  (2.1.354). **[live]**
 - **On resume** the window is resolved afresh and enrolment decided again. **[inferred]**
 - **The terminal** also has an *Auto-compact window* row in `/config` and an offer dialog; the
   panel has neither. **[code]**

@@ -248,9 +248,9 @@ on a new one. *Used* is one API message's tokens from the main conversation's re
 `message_start` stream event, then `message_delta`, then the assistant records, each raising the
 count, and a new message replacing it. *Limit* and *window* are Claude Code's answer where it has
 given one, to the service's ask or to the panel's own, and the limit is the panel's arithmetic over
-the `result`'s `modelUsage` otherwise. It asks when a channel starts, after a compaction and when
-`system/init`'s model changes, one at a time; where the panel asks for a summary, which counts no
-tokens, also at the first reading after each of those and at every `result`. The panel's own ask
+the `result`'s `modelUsage` otherwise. It asks when a channel starts, after a compaction, at a
+`set_model_response`, and when `system/init` names a model not yet answered for, one at a time; where the panel asks for a summary, which counts no
+tokens, also as the first message after each of those begins and at every `result`. The panel's own ask
 and reply are tapped by their types rather than as envelopes, so a reply is matched to the oldest
 unanswered ask. An answer that states a 1M window as the model's default, to an ask made before
 the model's first reply on the channel, gives its count alone: that reply may lower the window, so

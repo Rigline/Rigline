@@ -194,8 +194,10 @@ export interface ContextAnswer {
   readonly limit: number | null;
   readonly autoCompact: boolean;
   readonly window: number | null;
-  /** The model's default, which the session's first request may still lower (D121). */
+  /** The model's default, which that model's first request may still lower (D121). */
   readonly provisional: boolean;
+  /** The model answered for, by which a change of model is told however it was made. */
+  readonly model: string | null;
 }
 
 export function contextAnswer(response: unknown): ContextAnswer | null {
@@ -215,5 +217,6 @@ export function contextAnswer(response: unknown): ContextAnswer | null {
       usage.autocompactSource === UNLOWERED_SOURCE &&
       window !== null &&
       window >= LOWERABLE_WINDOW,
+    model: text(usage.model),
   };
 }
