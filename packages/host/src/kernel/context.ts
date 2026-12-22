@@ -9,6 +9,9 @@
  * otherwise. Where this version asks for a summary, which counts nothing with Anthropic's API, it
  * asks after every turn; otherwise only when a channel starts, after a compaction and when the
  * main model changes.
+ *
+ * An answer from before the session's first reply can state a window that reply will lower, so
+ * neither is given until an ask made after it.
  */
 import {
   type ContextAnswer,
@@ -70,9 +73,11 @@ export function createContextService(
   let wanted = false;
   /** Ask at the next token reading, since the request behind it may have moved the window. */
   let askOnReading = false;
+  /** This model has replied on this channel, so an answer asked for from here on is in force. */
+  let replied = false;
   let asking = false;
-  /** The channel each of the panel's own asks went out on, oldest first. */
-  const panelAsks: (string | null)[] = [];
+  /** Where each of the panel's own asks went out, and whether after a reply, oldest first. */
+  const panelAsks: { readonly on: string | null; readonly afterReply: boolean }[] = [];
   let readings = 0;
   let asked = 0;
   let answers = 0;
@@ -87,6 +92,8 @@ export function createContextService(
   }
 
   function limit(): number | null {
+    // Nor the formula, which is over the same unlowered window.
+    if (answered?.provisional) return null;
     const fallback = formula();
     if (answered === null || answered.limit === null) return fallback;
     if (!superseded || !answered.autoCompact || fallback === null) return answered.limit;
@@ -99,7 +106,7 @@ export function createContextService(
       limit: limit(),
       autoCompact: answered?.autoCompact ?? true,
       stale,
-      window: answered?.window ?? null,
+      window: answered === null || answered.provisional ? null : answered.window,
     };
     if (
       next.used === usage.used &&
@@ -115,8 +122,13 @@ export function createContextService(
     for (const handler of [...handlers]) handler(next);
   }
 
-  function take(answer: ContextAnswer): void {
-    answered = { limit: answer.limit, autoCompact: answer.autoCompact, window: answer.window };
+  function take(answer: ContextAnswer, afterReply: boolean): void {
+    answered = {
+      limit: answer.limit,
+      autoCompact: answer.autoCompact,
+      window: answer.window,
+      provisional: answer.provisional && !afterReply,
+    };
     superseded = false;
   }
 
@@ -127,12 +139,13 @@ export function createContextService(
     asked++;
     const on = channel;
     const since = readings;
+    const afterReply = replied;
     void bus.ask(on, ASK, summary ? { detail: "summary" } : undefined).then((reply) => {
       asking = false;
       const answer = channel === on ? contextAnswer(reply) : null;
       if (answer !== null) {
         answers++;
-        take(answer);
+        take(answer, afterReply);
         // A reading that arrived while this was in flight is newer than the answer's count.
         if (readings === since && answer.used !== null) {
           tokens = null;
@@ -157,6 +170,7 @@ export function createContextService(
     stale = false;
     wanted = true;
     askOnReading = summary;
+    replied = false;
     publish();
     ask();
   }
@@ -170,6 +184,7 @@ export function createContextService(
         tokens = mergeTokens(tokens, reading);
         if (reading.model !== null) servedModel = reading.model;
         stale = false;
+        replied = true;
         if (askOnReading) {
           askOnReading = false;
           wanted = true;
@@ -182,6 +197,7 @@ export function createContextService(
       case "model":
         if (mainModel !== null && reading.model !== mainModel) {
           superseded = true;
+          replied = false;
           wanted = true;
           askOnReading = summary;
         }
@@ -202,17 +218,18 @@ export function createContextService(
    * request and reply on the bus. Neither carries an id, so a reply belongs to the oldest ask.
    */
   function panelAsked(): void {
-    panelAsks.push(channel);
+    panelAsks.push({ on: channel, afterReply: replied });
     if (panelAsks.length > PANEL_ASKS_HELD) panelAsks.shift();
   }
 
   function panelAnswered(reply: unknown): void {
-    const on = panelAsks.shift();
-    const answer = on === channel && channel !== null ? contextAnswer(reply) : null;
+    const from = panelAsks.shift();
+    if (from === undefined || channel === null || from.on !== channel) return;
+    const answer = contextAnswer(reply);
     if (answer === null) return;
     heard++;
     // Only the limit: whether a live reading overtook the panel's ask cannot be told.
-    take(answer);
+    take(answer, from.afterReply);
     publish();
   }
 
@@ -242,11 +259,11 @@ export function createContextService(
         heard,
         canAsk,
         limitFrom:
-          answered?.limit != null
-            ? "Claude Code"
-            : formula() !== null
-              ? "the panel's formula"
-              : null,
+          limit() === null
+            ? null
+            : answered !== null && answered.limit !== null
+              ? "Claude Code"
+              : "the panel's formula",
       };
     },
   };

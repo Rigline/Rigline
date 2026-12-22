@@ -252,8 +252,10 @@ the `result`'s `modelUsage` otherwise. It asks when a channel starts, after a co
 `system/init`'s model changes, one at a time; where the panel asks for a summary, which counts no
 tokens, also at the first reading after each of those and at every `result`. The panel's own ask
 and reply are tapped by their types rather than as envelopes, so a reply is matched to the oldest
-unanswered ask. From a compaction to the next reading the usage is *stale*. The pure half is
-`plugin-api/src/usage.ts`.
+unanswered ask. An answer that states a 1M window as the model's default, to an ask made before
+the model's first reply on the channel, gives its count alone: that reply may lower the window, so
+the limit and window wait for the next answer. From a compaction to the next reading the usage is
+*stale*. The pure half is `plugin-api/src/usage.ts`.
 
 **Cost** (`ctx.onSessionCost`). What the panel's session has cost, by Claude Code's own estimate
 (D129). The service follows the channel the way the context service does, in `kernel/channel.ts`,

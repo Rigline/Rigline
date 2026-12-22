@@ -52,7 +52,7 @@ export function tooltip(usage: ContextUsage): string {
   if (usage.stale) return "Context compacted; waiting for the next reading";
   if (usage.used === null) return "Context: waiting for the first reading";
   if (usage.limit === null)
-    return `Context: ${thousands(usage.used)} tokens; the limit is not known yet`;
+    return `Context: ${thousands(usage.used)} tokens; the limit is known at the first reply`;
   const percent = percentUsed(usage);
   const of = usage.autoCompact
     ? `${percent}% of the way to auto-compact`
@@ -67,7 +67,7 @@ export function windowSize(tokens: number): string {
 }
 
 export function windowTitle(usage: ContextUsage): string {
-  if (usage.window === null) return "Auto-compact window: not known yet";
+  if (usage.window === null) return "Auto-compact window: known at the first reply";
   const size = `${windowSize(usage.window)} tokens`;
   return usage.autoCompact
     ? `Auto-compact window: ${size}`

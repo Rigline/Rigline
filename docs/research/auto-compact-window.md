@@ -49,8 +49,12 @@ larger size at the model's window. **[code]**
   models, `-p` and SDK runs too (rolling out; on now with third-party providers or telemetry off)".
 - **Enrolment.** It applies only once a request enrols the session; until then the answer reports
   the unlowered window. **[code]** Seen in VS Code on 2026-12-08: a new Opus 5.5 session on auto read
-  a 1M window, then 400k after its first reply. **[panel]** A headless run with one prompt did not
-  enrol, most likely because its feature flags were not yet fresh. **[inferred]**
+  a 1M window, then 400k after its first reply. **[panel]** Seen again on 2026-12-22 with Opus 5.6 on
+  2.1.354. **[panel]** Asked at launch with no prompt, 2.1.354 answered 1M from `model-default` for
+  Sonnet 5.6, which had no saved size, and 1M from `settings` for Opus 5.6, which had 1M saved; the
+  answer for Sonnet 5.6 carried no `autoWindow` and nothing else about a lower size. **[live]** A
+  headless run with one prompt did not enrol, most likely because its feature flags were not yet
+  fresh. **[inferred]**
 - **What prevents it** **[code]**: a number saved for the model (a saved `"auto"` does not), a
   conversation already near or over the lowered threshold, stale flags or flags for another
   identity, and `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`, which zeroes it. A saved size above the lowered one

@@ -3352,6 +3352,16 @@ Read in the CLI and the panel, run headless, and seen in VS Code, where the pill
   the panel's gauge does, rather than falling back to the model's whole window.
 - **`window`** joins the usage a plugin is handed, and `context-meter` shows it as a pill.
 
+**Amended (2026-12-22, Leo): no window until it is settled.** A session on auto showed 1M until its
+first reply and 400k from then on, and the 1M was never what it would compact at. Claude Code's
+answer does not foretell the lower window, but it says where its number came from: `model-default`
+until the session is enrolled, `settings` for a size a person saved. So an answer of 1M from
+`model-default`, to an ask made before the model's first reply on the channel, gives a count and
+neither `limit` nor `window`, and the formula does not stand in, being over the same 1M. After that
+reply the same answer is what is in force, since enrolment can be skipped. The lower size could be
+read at launch from the CLI's cached flags, and is not: the flag is internal, and a session it names
+may still not be lowered.
+
 Not shown, by choice: where the window came from (`autocompactSource`), and that source `auto`
 skips threshold compaction and compacts only when the API refuses an over-long prompt (read in the
 CLI, not live), so there the meter reaches 100% before anything compacts.

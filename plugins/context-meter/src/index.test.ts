@@ -47,7 +47,7 @@ describe("tooltip", () => {
 
   it("says what it is waiting for", () => {
     expect(tooltip(usage({ used: null }))).toContain("first reading");
-    expect(tooltip(usage({ limit: null }))).toContain("not known yet");
+    expect(tooltip(usage({ limit: null }))).toContain("known at the first reply");
     expect(tooltip(usage({ stale: true }))).toContain("compacted");
   });
 });
@@ -66,6 +66,6 @@ describe("windowTitle", () => {
   it("says which window it is", () => {
     expect(windowTitle(usage({ window: 400_000 }))).toBe("Auto-compact window: 400k tokens");
     expect(windowTitle(usage({ autoCompact: false }))).toContain("auto-compact is off");
-    expect(windowTitle(usage({ window: null }))).toContain("not known yet");
+    expect(windowTitle(usage({ window: null }))).toContain("known at the first reply");
   });
 });

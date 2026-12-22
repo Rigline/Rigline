@@ -10,7 +10,10 @@
 export interface ContextUsage {
   /** Tokens in context at the latest reading, or null before the first. */
   readonly used: number | null;
-  /** Where Claude Code compacts on its own, or the whole window while auto-compact is off. */
+  /**
+   * Where Claude Code compacts on its own, or the whole window while auto-compact is off. Null
+   * until that is known, which can be after the session's first reply.
+   */
   readonly limit: number | null;
   /** Whether Claude Code compacts on its own at `limit`. */
   readonly autoCompact: boolean;
@@ -18,7 +21,7 @@ export interface ContextUsage {
   readonly stale: boolean;
   /**
    * The auto-compact window in force, which `limit` is measured within: a person's setting, or the
-   * size Claude Code picks for the model. Null until Claude Code has said.
+   * size Claude Code picks for the model. Null until it is known, as `limit` is.
    */
   readonly window: number | null;
 }
@@ -59,6 +62,9 @@ const SYNTHETIC_MODEL = "<synthetic>";
 /** The CLI's output reserve and auto-compact buffer, which the panel copies too (D121). */
 export const OUTPUT_RESERVE_CAP = 20_000;
 export const AUTO_COMPACT_BUFFER = 13_000;
+/** The only window Claude Code lowers on its own, and the source its answer gives until it has. */
+const LOWERABLE_WINDOW = 1_000_000;
+const UNLOWERED_SOURCE = "model-default";
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -188,6 +194,8 @@ export interface ContextAnswer {
   readonly limit: number | null;
   readonly autoCompact: boolean;
   readonly window: number | null;
+  /** The model's default, which the session's first request may still lower (D121). */
+  readonly provisional: boolean;
 }
 
 export function contextAnswer(response: unknown): ContextAnswer | null {
@@ -202,5 +210,10 @@ export function contextAnswer(response: unknown): ContextAnswer | null {
     limit: limit || null,
     autoCompact,
     window: window || null,
+    provisional:
+      autoCompact &&
+      usage.autocompactSource === UNLOWERED_SOURCE &&
+      window !== null &&
+      window >= LOWERABLE_WINDOW,
   };
 }

@@ -75,6 +75,12 @@ const answer = (totalTokens: number, autoCompactThreshold = 160_000, window = 20
   },
 });
 
+/** What a session on auto answers until a request has gone out, and may go on answering. */
+const unlowered = (totalTokens: number, source = "model-default") => {
+  const reply = answer(totalTokens, 967_000, 1_000_000);
+  return { ...reply, usage: { ...reply.usage, autocompactSource: source } };
+};
+
 /** Past the answer's promise. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -231,6 +237,95 @@ describe("the context service", () => {
     fake.asks[0]?.answer(answer(99_000));
     await settle();
     expect(last()).toMatchObject({ used: null });
+  });
+});
+
+describe("a window the first reply may lower", () => {
+  it("is not given, nor a limit, until an answer asked for after that reply", async () => {
+    const fake = fakeBus();
+    const { last, service } = follow(fake);
+    fake.launch("ch-1");
+    fake.asks[0]?.answer(unlowered(140_000));
+    await settle();
+    expect(last()).toMatchObject({ used: 140_000, limit: null, window: null });
+    expect(service.stats.limitFrom).toBeNull();
+
+    fake.record(start("msg_1", 141_000));
+    fake.asks[1]?.answer(answer(141_000, 367_000, 400_000));
+    await settle();
+    expect(last()).toMatchObject({ limit: 367_000, window: 400_000 });
+  });
+
+  it("is given as it stands when the reply did not lower it", async () => {
+    const fake = fakeBus();
+    const { last } = follow(fake);
+    fake.launch("ch-1");
+    fake.asks[0]?.answer(unlowered(20_000));
+    await settle();
+    fake.record(start("msg_1", 21_000));
+    fake.asks[1]?.answer(unlowered(21_000));
+    await settle();
+    expect(last()).toMatchObject({ limit: 967_000, window: 1_000_000 });
+  });
+
+  it("is given at once when a person saved it", async () => {
+    const fake = fakeBus();
+    const { last } = follow(fake);
+    fake.launch("ch-1");
+    fake.asks[0]?.answer(unlowered(20_000, "settings"));
+    await settle();
+    expect(last()).toMatchObject({ limit: 967_000, window: 1_000_000 });
+  });
+
+  it("goes by when the ask went out, not when its answer landed", async () => {
+    const fake = fakeBus();
+    const { last } = follow(fake);
+    fake.launch("ch-1");
+    fake.record(start("msg_1", 21_000));
+    fake.record(result);
+    fake.asks[0]?.answer(unlowered(20_000));
+    await settle();
+    expect(last()).toMatchObject({ used: 21_001, limit: null, window: null });
+    fake.asks[1]?.answer(answer(21_000, 367_000, 400_000));
+    await settle();
+    expect(last()).toMatchObject({ limit: 367_000, window: 400_000 });
+  });
+
+  it("waits again after a model change and on a new channel", async () => {
+    const fake = fakeBus();
+    const { last } = follow(fake);
+    fake.launch("ch-1");
+    fake.asks[0]?.answer(null);
+    await settle();
+    fake.record({ type: "system", subtype: "init", model: "opus" });
+    fake.record(start("msg_1", 21_000));
+    fake.asks[1]?.answer(unlowered(21_000, "settings"));
+    await settle();
+    expect(last()).toMatchObject({ window: 1_000_000 });
+
+    fake.record({ type: "system", subtype: "init", model: "sonnet" });
+    fake.asks[2]?.answer(unlowered(21_000));
+    await settle();
+    expect(last()).toMatchObject({ limit: null, window: null });
+
+    fake.launch("ch-2");
+    fake.asks[3]?.answer(unlowered(9_000));
+    await settle();
+    expect(last()).toMatchObject({ used: 9_000, limit: null, window: null });
+  });
+
+  it("is not taken from the panel's own ask before the reply either", () => {
+    const fake = fakeBus();
+    const { last } = follow(fake);
+    fake.launch("ch-1");
+    fake.emit("get_context_usage", { type: "get_context_usage", detail: "summary" });
+    fake.record(start("msg_1", 21_000));
+    fake.emit("get_context_usage_response", unlowered(20_000));
+    expect(last()).toMatchObject({ limit: null, window: null });
+
+    fake.emit("get_context_usage", { type: "get_context_usage", detail: "summary" });
+    fake.emit("get_context_usage_response", unlowered(21_000));
+    expect(last()).toMatchObject({ limit: 967_000, window: 1_000_000 });
   });
 });
 

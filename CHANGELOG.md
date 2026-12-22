@@ -24,6 +24,9 @@ it needs, its entry says so.
   pinned model reads as its version. The pills still name the version in use.
 - A session on Claude Code's *Default (recommended)* no longer counts as off your default, or leaves
   a favourite unlit, when both are the same version of the same model.
+- The context meter no longer shows a `1m` window, and a percentage of it, in a new or reopened
+  session that Claude Code then moves to `400k` at its first reply. Both read `–` until that reply.
+  A window you have set with `/autocompact` still shows from the start.
 
 ## 2.5.0 — 2026-12-17
 

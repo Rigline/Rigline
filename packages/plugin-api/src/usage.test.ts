@@ -204,7 +204,26 @@ describe("contextAnswer", () => {
       limit: 367_000,
       autoCompact: true,
       window: 400_000,
+      provisional: false,
     });
+  });
+
+  it("is provisional only on a 1M window that is the model's default", () => {
+    const launch = {
+      totalTokens: 48_971,
+      maxTokens: 1_000_000,
+      rawMaxTokens: 1_000_000,
+      autoCompactThreshold: 967_000,
+      isAutoCompactEnabled: true,
+      autocompactSource: "model-default",
+    };
+    const provisional = (over: Record<string, unknown>) =>
+      contextAnswer(answer({ ...launch, ...over }))?.provisional;
+    expect(provisional({})).toBe(true);
+    expect(provisional({ autocompactSource: "settings" })).toBe(false);
+    expect(provisional({ autocompactSource: undefined })).toBe(false);
+    expect(provisional({ rawMaxTokens: 200_000 })).toBe(false);
+    expect(provisional({ isAutoCompactEnabled: false })).toBe(false);
   });
 
   it("takes the whole window while auto-compact is off", () => {
@@ -219,6 +238,7 @@ describe("contextAnswer", () => {
       limit: 200_000,
       autoCompact: false,
       window: 200_000,
+      provisional: false,
     });
   });
 
