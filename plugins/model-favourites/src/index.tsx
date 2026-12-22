@@ -259,7 +259,7 @@ function Favourites(props: { readonly stores: Stores }): ReactNode {
             choice={(run.favourites[0] as Run["favourites"][number]).choice}
             state={state}
             label={run.label}
-            current={state.current?.value === run.model}
+            current={isLive(state, { model: run.model })}
           />
           {run.favourites.map(
             ({ choice, label }, i) =>

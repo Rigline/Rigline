@@ -22,6 +22,8 @@ it needs, its entry says so.
 - Rigline's settings listed the newest Opus twice under one name: once as Claude Code's own default
   and once as the latest Opus. They now read *Default (recommended)* and *Opus (latest)*, and a
   pinned model reads as its version. The pills still name the version in use.
+- A session on Claude Code's *Default (recommended)* no longer counts as off your default, or leaves
+  a favourite unlit, when both are the same version of the same model.
 
 ## 2.5.0 — 2026-12-17
 

@@ -84,7 +84,8 @@ are on the Rigline tab of the settings screen.
 `requireChoice` says when a prompt waits for a model to be chosen in a new session:
 
 - `off`, the default: nothing waits.
-- `unlessDefault`: only while what is live is not your `default`.
+- `unlessDefault`: only while what is live is not your `default`. Claude Code's *Default
+  (recommended)* counts as your `opus` while both are the same version.
 - `always`: every new session asks.
 
 A session you resume carries the choice it started with, so it never asks. While a new one waits, a

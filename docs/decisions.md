@@ -4011,6 +4011,12 @@ shows as soon as a new session needs a choice and what is live is known, not aft
 since not knowing whether Enter will send is the problem the gate exists for; with nothing typed,
 its button keeps what is live and sends nothing.
 
+**Amended 2026-12-22 (Leo):** the default is live when the *model* is, not only the entry. Claude
+Code's `default` and `opus` are two entries resolving to one version, so comparing entries asked
+about a model already running. It holds only between entries that are simply that model — `default`,
+a family's alias, the id itself — since Opus Plan Mode or a 1M entry can share the id and still be a
+different choice. Settings, which store the entry, keep the two apart.
+
 **D140. A settings screen of tabs, drafts the host holds, and one Save (2026-10-17, Leo).** The
 screen is the way a person changes a setting; `config.yaml` and the CLI are a developer's, so a
 setting reachable only there is one nobody changes. It has a tab for Rigline and one for each plugin

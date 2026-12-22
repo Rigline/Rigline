@@ -315,6 +315,25 @@ describe("whether a choice is what is live", () => {
     expect(isLive(state, { model: "claude-opus-5", effort: "high" })).toBe(true);
   });
 
+  it("takes Claude Code's default and an alias for one model while they resolve to one", () => {
+    const models = [
+      { ...opus, value: "default", displayName: "Default (recommended)" },
+      opus,
+      { ...opus, value: "opusplan", displayName: "Opus Plan Mode" },
+      { ...opus, value: "opus[1m]", displayName: "Opus (1M context)" },
+    ];
+    const live = (setting: string | null) => modelStateOf({ models }, setting, "high");
+    expect(isLive(live(null), { model: "opus", effort: "high" })).toBe(true);
+    expect(isLive(live("opus"), { model: "default", effort: "high" })).toBe(true);
+    expect(isLive(live(null), { model: "opus", effort: "medium" })).toBe(false);
+    // A variant shares the id and is not the same choice.
+    expect(isLive(live("opusplan"), { model: "opus", effort: "high" })).toBe(false);
+    expect(isLive(live("opus[1m]"), { model: "opus", effort: "high" })).toBe(false);
+
+    const moved = [{ ...models[0], resolvedModel: "claude-sonnet-5-5" }, opus];
+    expect(isLive(modelStateOf({ models: moved }, null, "high"), { model: "opus" })).toBe(false);
+  });
+
   it("is false while nothing is known, and for a model the install does not offer", () => {
     expect(isLive(modelStateOf(undefined, "opus", "high"), { model: "opus" })).toBe(false);
     expect(isLive(modelStateOf(configs, "opus", "high"), { model: "gone" })).toBe(false);

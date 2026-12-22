@@ -219,6 +219,29 @@ describe.skipIf(skip !== null)(
       }
     }, 30000);
 
+    it("lights the latest Opus while Claude Code's own default resolves to it", async () => {
+      const recommended = { ...MODELS[0], value: "default", displayName: "Default (recommended)" };
+      const booted = await boot({
+        plugins: [plugin as FixturePlugin],
+        model: USUAL,
+        appModels: {
+          list: [recommended, ...MODELS] as AppModels["list"],
+          setting: "default",
+          effort: "xhigh",
+        },
+        layout: WITH_DEFAULT,
+        settings: { [NAME]: { favourites: FAVOURITES } },
+      });
+      try {
+        await expect
+          .poll(() => current(booted.page, "favourites"))
+          .toEqual([true, true, false, false, false]);
+        expect(await current(booted.page, "default")).toEqual([true]);
+      } finally {
+        await booted.close();
+      }
+    }, 30000);
+
     it("edits the list in its tab, through the one Save, and the pill follows once it lands", async () => {
       const section = {
         favourites: [

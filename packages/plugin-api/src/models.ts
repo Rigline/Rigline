@@ -240,7 +240,27 @@ export function resolvedDefault(
 }
 
 /**
- * Whether what is live is the default: the same entry, and the same effort where the default names
+ * Whether an entry is simply the model it resolves to: `default`, a family's alias or the id itself.
+ * A variant such as `opusplan` or `opus[1m]` shares the id and is still a different choice.
+ */
+function isPlain(model: ModelEntry): boolean {
+  return (
+    model.value === "default" ||
+    model.value === model.resolvedModel ||
+    model.value === familyOf(model)
+  );
+}
+
+/** Whether two entries run the same model now, however each names it. */
+function sameModel(a: ModelEntry, b: ModelEntry): boolean {
+  if (a.value === b.value) return true;
+  return (
+    a.resolvedModel !== null && a.resolvedModel === b.resolvedModel && isPlain(a) && isPlain(b)
+  );
+}
+
+/**
+ * Whether what is live is the default: the same model, and the same effort where the default names
  * one. Model and effort only, since they are what persists between sessions and so what drifts.
  */
 export function isDefaultLive(
@@ -248,13 +268,13 @@ export function isDefaultLive(
   effort: string | null,
   usual: ResolvedDefault | null,
 ): boolean {
-  if (usual === null || current === null || current.value !== usual.model.value) return false;
+  if (usual === null || current === null || !sameModel(current, usual.model)) return false;
   return usual.choice.effort === undefined || usual.choice.effort === effort;
 }
 
 /**
  * Whether `choice` is what is live in `state`, compared as the gate compares the default: the same
- * entry, and the same effort where the choice names one.
+ * model, and the same effort where the choice names one.
  */
 export function isLive(state: ModelState, choice: DefaultChoice): boolean {
   return isDefaultLive(state.current, state.effort, resolvedDefault(state.models, choice));
@@ -319,6 +339,11 @@ export function modelStateOf(
 /** A concrete Anthropic model id: a family and a version, then perhaps a date and the 1M marker. */
 const MODEL_ID = /^claude-([a-z]{1,16})-(\d{1,2})(?:-(\d{1,2}))?(?:-\d{8})?(?:\[1m\])?$/i;
 
+/** The family an entry's concrete id names, such as `opus`, or null for an id of any other shape. */
+function familyOf(model: ModelEntry): string | null {
+  return MODEL_ID.exec(model.resolvedModel ?? "")?.[1]?.toLowerCase() ?? null;
+}
+
 /**
  * What a person reads for a model: its family and the version its alias resolves to now.
  *
@@ -350,8 +375,7 @@ export function storedLabel(stored: string, models: readonly ModelEntry[]): stri
     const pinned = models.find((model) => model.resolvedModel === stored);
     return pinned === undefined ? stored : modelLabel(pinned);
   }
-  const family = MODEL_ID.exec(entry.resolvedModel ?? "")?.[1];
-  if (family?.toLowerCase() === stored.toLowerCase()) return `${capitalised(family)} (latest)`;
+  if (stored === familyOf(entry)) return `${capitalised(stored)} (latest)`;
   return entry.displayName ?? stored;
 }
 
